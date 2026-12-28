@@ -1,0 +1,38 @@
+# Runs the full launch audit (real browser, real files) on pull requests and on demand.
+name: Audit
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install playwright numpy pillow openpyxl odfpy python-docx reportlab "pypdf[crypto]"
+      - run: python -m playwright install --with-deps chromium
+      - run: npm run vendor
+      - name: Check Pages and catalog
+        run: |
+          npm run check
+          node tests/companion.mjs
+          npm run build:pages
+          python -m http.server 8080 --bind 127.0.0.1 --directory docs >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          python tests/universal.py http://127.0.0.1:8080/
+          python tests/options.py http://127.0.0.1:8080/
+          python tests/downloads.py http://127.0.0.1:8080/
+          python tests/expanded.py http://127.0.0.1:8080/
+          python tests/audit.py --static http://127.0.0.1:8080/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-report
+          path: tests/*report.md

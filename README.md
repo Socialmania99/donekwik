@@ -4,16 +4,25 @@
 
 Find a tool with **Ctrl K** or **⌘ K**, or drop files on the homepage to see compatible tools. Star a tool to save it to Favorites. Select a result to pass it to another tool or save a batch as a ZIP. Each tool has a shareable link.
 
-The [catalog](tests/catalog.md) lists 113 entries across nine categories. It includes 96 new tools and presets alongside the original eleven workspaces and six downloader and search modes. Related presets reuse the same conversion engine.
+The [catalog](tests/catalog.md) lists 114 entries across nine categories. It includes 96 new tools and presets alongside the original eleven workspaces and seven downloader and search modes. Related presets reuse the same conversion engine.
 
 ## Which ZIP to use
 
 | Package | Contents | Where it goes |
 |---|---|---|
 | GitHub Pages | A ready-built `docs/` folder with local assets and libraries | Repository root for deployments from the branch’s `/docs` folder |
-| Full Project | The same `docs/` folder, source, tests, reports and two workflows | Repository root for development, release builds or deployment through Actions |
+| Full Project | The same `docs/` folder, source, optional browser companion, tests, reports and two workflows | Repository root for development, release builds or deployment through Actions |
 
 Both packages contain the same website. Extract one package. Keep the existing repository history, custom domain settings and any existing `CNAME` file. Neither ZIP contains a Git history or a private environment file.
+
+## Universal downloader
+
+Use the **Universal downloader** shortcut on the home page or open `#download-any`. To test it immediately, select **Try 3 samples**, confirm permission, select **Get files**, then **Save all as ZIP**. To use your own links, paste up to 25 HTTPS links, one per line. The search box also accepts a URL followed by Enter. Imported text files must contain one URL per line.
+
+- Review the destination host for each item. GitHub file pages, Dropbox file shares and Google Drive file pages have direct-link handling. Access restrictions still apply. The app shows the original share page as well.
+- Choose **Find published files** to look for file links on a readable page. Use **Save HTML source** when you intentionally want the page markup. Pick a media tab for conversion, frame extraction or captions.
+- Use **Get files** to prepare downloads. Save individual results, pass them to another tool, or use **Save all as ZIP**. Retry unresolved links without discarding earlier successes. Successful results also appear in Results. Remove a result there or reload to release its contents.
+- For links the host will serve to a browser but not to website JavaScript, right-click **Original link** and choose **Save link as** where available. Large files can use the direct-to-disk action on compatible browsers. The [optional Chrome and Edge companion](companion/README.md) offers browser-managed downloads and a page picker. The browser extension is distributed separately and inside this full project.
 
 ## Preview without publishing
 
@@ -28,8 +37,8 @@ Serve the site over localhost or HTTPS. Opening the HTML as a file can prevent w
 ## GitHub Pages
 
 1. Check **Settings → Pages** in [Socialmania99/donekwik](https://github.com/Socialmania99/donekwik).
-2. For **Deploy from a branch**, put the extracted `docs/` at the repository root. Verify the path is `docs/index.html` and include `docs/.nojekyll`, `docs/assets/` and `docs/vendor/`. Use the publishing branch and the **/docs** folder. Keep the Pages workflow disabled when using this method.
-3. For **GitHub Actions**, use the full project. The workflow under `.github/workflows/pages.yml` rebuilds from source on pushes to `main` and on manual dispatch. Review that workflow before merging, as a push can update the live site. Set the optional Actions variable `CONTACT` to your public contact address before building.
+2. For **Deploy from a branch**, put the extracted `docs/` at the repository root. Verify the path is `docs/index.html` and include `docs/.nojekyll`, `docs/assets/` and `docs/vendor/`. Use the publishing branch and the **/docs** folder. This repository uses branch publishing. Leave the alternative Pages workflow idle while this setting is active.
+3. For **GitHub Actions**, use the full project. The workflow under `.github/workflows/pages.yml` rebuilds from source on manual dispatch. Switch the Pages source to GitHub Actions before running that workflow. Set the optional Actions variable `CONTACT` to your public contact address before building.
 4. Check the homepage, a direct link such as `#t-merge`, an export and offline reload on the deployed origin. The project supports a subdirectory such as `/donekwik/`.
 
 ## What changed
@@ -56,7 +65,7 @@ Serve the site over localhost or HTTPS. Opening the HTML as a file can prevent w
 - MD5 and SHA tools generate and compare one-way digests. There is no hash reversal or password recovery. DES is included for legacy data only. Test card examples use sandbox numbers. Social post images carry a mockup label. Review template drafts for your own business before publication.
 - Webcam requires permission. Choose Stop when finished. The damaged-file tool changes a copy in memory and leaves the source intact.
 
-## Try the downloader
+## Try video, audio and subtitle tools
 
 1. Open **Video downloader** or append `#download-video` to the site URL. Click **Try a sample** to load a three-second WebM clip with a quiet tone.
 2. Confirm you have permission to save it. Keep **Original quality** and choose **Get video**. Preview the result and click **Save**.
@@ -93,9 +102,14 @@ npm start
 With the localhost preview running, a second terminal can run the checks below. See [.github/workflows/audit.yml](.github/workflows/audit.yml) for Python and Chromium setup. Tests use FFmpeg and ffprobe to generate synthetic files and verify outputs. Set HEIC_TEST to the path of a HEIC fixture and JSQR to a local jsQR module path to include both optional expanded checks.
 
 ```sh
+node tests/companion.mjs
+python3 tests/universal.py http://127.0.0.1:8080/
+python3 tests/options.py http://127.0.0.1:8080/
 python3 tests/downloads.py http://127.0.0.1:8080/
 python3 tests/expanded.py http://127.0.0.1:8080/
 python3 tests/audit.py --static http://127.0.0.1:8080/
 ```
+
+For the optional upgrade test, run `python3 tests/update.py /path/to/previous/docs` with the previously released 113-entry build. It starts a temporary static fixture locally.
 
 The [release notes](RELEASE-NOTES.md) explain the test coverage and reference review. For distribution terms, see [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY.md).

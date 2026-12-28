@@ -1,6 +1,6 @@
 # DoneKwik v1.0.0 catalog
 
-113 entries, including six downloader and search modes. Related tasks can share the same converter.
+114 entries, including seven downloader and search modes. Related tasks can share the same converter.
 
 | Category | Tool | URL fragment |
 |---|---|---|
@@ -25,6 +25,7 @@
 | Files | Direct file downloader | `#download-file` |
 | Files | Document converter | `#t-doc` |
 | Files | Spreadsheet converter | `#t-sheet` |
+| Files | Universal downloader | `#download-any` |
 | Image | AVIF to JPG | `#t-avif-jpg` |
 | Image | Base64 to image | `#t-from64` |
 | Image | Black and white | `#t-bw` |

@@ -2,9 +2,14 @@
 
 **28 December 2026** · Browser-only build for Socialmania99/donekwik
 
-The [catalog](tests/catalog.md) lists 113 tools and presets across nine categories. Both ZIPs include the same ready-to-host website. No application server, download proxy, command-line downloader or externally hosted script is required. See the [README](README.md) for setup, file limits and example workflows.
+The [catalog](tests/catalog.md) lists 114 tools and presets across nine categories. Both ZIPs include the same ready-to-host website. No application server, download proxy, command-line downloader or externally hosted script is required. See the [README](README.md) for setup, file limits and example workflows.
 
 ## What changed
+
+- The new Universal downloader accepts up to 25 public file URLs and keeps successful results when other links fail. Choose an individual save or a ZIP with duplicate names preserved. It recognizes share links, validates partial responses, supports extensionless downloads and exposes source links for browser-managed saving.
+- Pasted homepage links now route to Universal. All nine categories, including Other, have new 3D artwork. Each card and tool header pairs that category illustration with a symbol for the action. Artwork is bundled locally.
+- The static build adds content keys to local scripts and styles, preventing stale assets from breaking the first visit after a deployment. The software version stays at v1.0.0.
+- The optional [browser companion](companion/README.md) offers a native save menu, link entry and a picker for published files on the active tab.
 
 - Get a direct video at original quality, or select a browser-supported format and adjust dimensions, playback speed, quality, sound and clip boundaries. Try the included three-second clip or timed caption file.
 - Drop a media export ZIP into Video, Audio, Subtitles or Thumbnail, select one file, then save or process it. Other entries remain compressed. Results can be sent to compatible tools.
@@ -40,7 +45,14 @@ DoneKwik uses HTML, CSS and JavaScript with Canvas, MediaRecorder, Web Audio, Fe
 | [Static site](tests/audit-static-report.md) | 176 | 0 | 3 |
 | [Catalog and exports](tests/expanded-report.md) | 115 | 0 | 0 |
 | [Browser downloads](tests/downloads-report.md) | 37 | 0 | 0 |
+| [Universal downloads](tests/universal-report.md) | 34 | 0 | 0 |
+| [Advanced options](tests/options-report.md) | 238 | 0 | 0 |
+| [Returning visitors](tests/update-report.md) | 6 | 0 | 0 |
 
-The 328 passing checks overlap across suites. Chromium opened every entry at 390 and 1440 CSS pixels. The browser checks included offline reload, processing a cached clip, HEIC decoding, independent QR scanning and password-protected PDF exports. The static suite skipped HEIC, which the expanded suite covered, AVIF encoding unavailable in the tested browser, and visual review of Devanagari letter shapes.
+The 606 passing website checks overlap across suites. Chromium opened every entry at 390 and 1440 CSS pixels. The advanced suite tried non-default selections individually with suitable inputs. It checked execution and output types. Combinations and visual correctness are not exhaustively verified. The static suite skipped HEIC, later verified in the expanded suite, AVIF encoding unavailable in the test browser and visual review of Devanagari letter shapes.
 
-The downloader suite compares original media byte for byte and inspects exports with ffprobe, Pillow and ZIP readers. It exercises a browser filesystem handle for disk writes and a simulated chooser. A separate manual Chrome check saved the bundled WebM from the preview. External services use simulated responses in the automated tests. The checks do not certify every provider, device, browser or live GitHub Pages deployment.
+The download checks use synthetic media and simulated provider responses for reproducibility. The test suite compares original files byte for byte and reads exports with ffprobe, Pillow and ZIP readers. The browser also processed the three local samples while offline after upgrading a profile with the previous service worker installed.
+
+In separate Chrome tests, the preview resolved the public [DoneKwik README](https://github.com/Socialmania99/donekwik/blob/main/README.md) and saved it. Both Universal and Video saved the 554 KB [MDN flower WebM](https://developer.mozilla.org/shared-assets/videos/flower.webm). The preview also exported all three bundled files together as a ZIP. Share link mapping for Drive and Dropbox was checked using fixtures. Provider credentials, availability, all combinations of options and a public GitHub Pages deployment remain outside these tests.
+
+The optional extension passed [13 simulated API and logic checks](tests/companion-report.md), counted separately. The available headless test browser did not start its extension worker. Installation and native dialogs on desktop Chrome and Edge remain unverified.

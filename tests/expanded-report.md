@@ -116,6 +116,6 @@
 | PASS | PDF custom stamp |  |
 | PASS | PDF text with joined lines |  |
 | PASS | Independent QR scan with jsQR |  |
-| PASS | 390px · all 113 entries open without horizontal page overflow |  |
-| PASS | 1440px · all 113 entries open without horizontal page overflow |  |
+| PASS | 390px · all 114 entries open without horizontal page overflow |  |
+| PASS | 1440px · all 114 entries open without horizontal page overflow |  |
 | PASS | No uncaught page errors |  |

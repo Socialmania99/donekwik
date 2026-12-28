@@ -28,7 +28,14 @@ const DKMedia = (() => {
     mp4:'video/mp4',m4v:'video/mp4', webm:'video/webm',mov:'video/quicktime',mkv:'video/x-matroska',ogv:'video/ogg',ts:'video/mp2t',
     mp3:'audio/mpeg',m4a:'audio/mp4',oga:'audio/ogg',ogg:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',wav:'audio/wav',aac:'audio/aac',
     vtt:'text/vtt',srt:'application/x-subrip',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif',
-    m3u8:'application/vnd.apple.mpegurl',html:'text/html',htm:'text/html',pdf:'application/pdf',zip:'application/zip'
+    m3u8:'application/vnd.apple.mpegurl',html:'text/html',htm:'text/html',pdf:'application/pdf',zip:'application/zip',
+    svg:'image/svg+xml',txt:'text/plain',md:'text/markdown',ics:'text/calendar',json:'application/json',xml:'application/xml',csv:'text/csv',
+    docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    doc:'application/msword',xls:'application/vnd.ms-excel',ppt:'application/vnd.ms-powerpoint',
+    gz:'application/gzip',rar:'application/vnd.rar','7z':'application/x-7z-compressed',tar:'application/x-tar',
+    epub:'application/epub+zip',avi:'video/x-msvideo',mpg:'video/mpeg',mpeg:'video/mpeg',bmp:'image/bmp',heic:'image/heic'
   };
   const suffix = n => (n.match(/\.([a-z0-9]{1,8})$/i)?.[1] || '').toLowerCase();
   function identify(name,type) {
@@ -38,7 +45,7 @@ const DKMedia = (() => {
     if (/^(srt|vtt)$/.test(ext) || /vtt|subrip/.test(mime)) return {kind:'subs',name,mime};
     if (!mime || /octet-stream|text\/plain/.test(mime)) mime = formats[ext] || mime;
     const kind = /^(video|audio|image)\//.test(mime) ? mime.split('/')[0] : 'file';
-    if (!formats[ext] || formats[ext] !== mime) {
+    if (!ext || (kind!=='file' && !formats[ext] && mime!=='image/svg+xml')) {
       const expected=Object.keys(formats).find(k=>formats[k]===mime);
       if (expected && expected !== ext) name += '.' + expected;
     }
@@ -51,7 +58,7 @@ const DKMedia = (() => {
     const mp4 = ['ftyp','moov','mdat','free','wide','skip','uuid'].includes(box);
     const ebml = head[0]===26 && head[1]===69 && head[2]===223 && head[3]===163;
     if (desc.kind==='file' && (!desc.mime || /octet-stream/.test(desc.mime))) {
-      const type = mp4 && !/M4A|M4B|avif|heic|heix|mif1/i.test(prefix.slice(8,12))?'video/mp4':ebml && prefix.includes('webm')?'video/webm':'';
+      const type = prefix.startsWith('%PDF-')?'application/pdf':prefix.startsWith('PK\x03\x04')?'application/zip':prefix.startsWith('\x89PNG')?'image/png':prefix.startsWith('\xff\xd8\xff')?'image/jpeg':prefix.startsWith('RIFF')&&prefix.slice(8,12)==='WAVE'?'audio/wav':mp4 && !/M4A|M4B|avif|heic|heix|mif1/i.test(prefix.slice(8,12))?'video/mp4':ebml && prefix.includes('webm')?'video/webm':'';
       if(type)Object.assign(desc,identify(desc.name,type))
     }
     if (!['video','audio','image'].includes(desc.kind))return;
@@ -65,21 +72,21 @@ const DKMedia = (() => {
     }
   }
   // Track time without data, so a large transfer is not killed just because it is long.
-  async function read(url, signal, progress, cap = limit, range, sink) {
+  async function read(url, signal, progress, cap = limit, range, sink, raw = false) {
     const ctl = new AbortController(), stop=()=>ctl.abort();
     let timer, timedOut = false;
     const heartbeat=()=>{clearTimeout(timer);timer=setTimeout(()=>{timedOut=true;stop()},30000)};
     signal.throwIfAborted(); signal.addEventListener('abort',stop,{once:true});
     try {
       heartbeat();
-      const demo=['vtt','webm'].some(x=>url===new URL('assets/sample.'+x,location.href).href);
+      const demo=['sample.vtt','sample.webm','valley.webp'].some(x=>url===new URL('assets/'+x,location.href).href);
       const r=await fetch(link(url),{credentials:demo?'same-origin':'omit',referrerPolicy:'no-referrer',signal:ctl.signal,
         headers:range?{Range:'bytes='+range.start+'-'+range.end}:{}});
       if (!r.ok) throw Error('The source returned HTTP '+r.status+'. Check access and link expiry.');
       link(r.url || url);
       const len=Number(r.headers.get('content-length'))||0;
       const desc=identify(getName(r.url||url,r.headers),r.headers.get('content-type'));
-      if (desc.kind==='page'||desc.kind==='hls') {
+      if (!raw && (desc.kind==='page'||desc.kind==='hls')) {
         assert(!sink && cap===limit, 'The source returned a web page or another playlist instead of media.');
         cap=Math.min(cap,5*MB)
       }
@@ -99,8 +106,12 @@ const DKMedia = (() => {
         if(sink)await sink.write(value);else chunks.push(value);
         progress?.(n,len)
       }
-      assert(n,'The response was empty.');
-      checkHeader(desc,head.subarray(0,Math.min(n,head.length)));
+      assert(n || raw && r.status===200,'The response was empty.');
+      if(n)checkHeader(desc,head.subarray(0,Math.min(n,head.length)));
+      if(!range && r.status===206) {
+        const hdr=/^bytes 0-(\d+)\/(\d+)$/.exec(r.headers.get('content-range')||'');
+        assert(hdr && +hdr[1]+1===n && n===+hdr[2], 'The source only returned part of this file. Use the browser download option.')
+      }
       if(range)assert(n===range.end-range.start+1,'An incomplete media segment was received.');
       if(!r.headers.get('content-encoding') && len && (new URL(url).origin===location.origin||range))
         assert(n===len,'Incomplete download. Please retry.');
@@ -129,6 +140,7 @@ const DKMedia = (() => {
     }
     for (const el of root.querySelectorAll('video, audio, video source, audio source, track, a[href], meta[property],meta[name]')) {
       const tag=el.tagName;
+      if(tag==='A' && mode==='file' && /\.[a-z0-9]{1,12}([?#]|$)/i.test(el.getAttribute('href'))&&!/\.(html?|php|aspx?)([?#]|$)/i.test(el.getAttribute('href')))add(el.getAttribute('href'),el.textContent.trim().slice(0,75));
       if (tag==='META') {
         const prop=el.getAttribute('property')||el.getAttribute('name');
         if (/^(og:(video|image|audio)(:url|:secure_url)?|twitter:player:stream)$/i.test(prop))
@@ -188,10 +200,10 @@ const DKMedia = (() => {
     assert(parts.length>Number(init)&&seconds>0,'No complete video segments found.');
     return {parts,init,seconds}
   }
-  async function assemble(list,signal,progress){
+  async function assemble(list,signal,progress,budget=limit){
     let bytes=0;const chunks=[];
     for(const [i,p] of list.parts.entries()){
-      const item=await read(p.url,signal,n=>progress(i,list.parts.length,bytes+n),limit-bytes-1,p.range);
+      const item=await read(p.url,signal,n=>progress(i,list.parts.length,bytes+n),budget-bytes-1,p.range);
       const head=new Uint8Array(await item.blob.slice(0,400).arrayBuffer());
       const box=String.fromCharCode(...head.slice(4,8));
       if(list.init)assert(i===0?['ftyp','moov'].includes(box):['styp','sidx','moof','emsg','prft','free'].includes(box),'Expected a fragmented MP4 stream.');

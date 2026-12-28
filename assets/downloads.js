@@ -3,12 +3,13 @@ let dk='video';
 const transfers={n:'Browser downloads',id:'downloads',all:[]};
 const dsec=h('section'); dsec.hidden=true;dsec.id='dl';main.append(dsec);
 const dq=s=>$(s,dsec);
-const DT=[['video','Video'],['audio','Audio'],['subs','Subtitles'],['thumb','Thumbnail'],['file','Direct file'],['open','Open-license search']];
+const DT=[['any','Universal'],['video','Video'],['audio','Audio'],['subs','Subtitles'],['thumb','Thumbnail'],['file','Direct file'],['open','Open-license search']];
 function showDl(k,u){dk=k||dk;show('dl','Download');dtab(dk,u)}
 function dtab(k,u){downloads.switchTab(k,u)}
 const downloads=(()=>{
   const M=DKMedia;
   const modes={
+    any:['Universal downloader','Get files from public links. Save them individually or together in a ZIP.'],
     video:['Video downloader','Save a video at its original quality or edit a clip in this browser.','Direct videos, readable pages and clear on-demand M3U8 playlists','video/*,.mkv,.mov,.webm,.m4v'],
     audio:['Audio extractor','Extract a soundtrack, trim a clip or convert an audio file.','Video or audio file link','audio/*,video/*'],
     subs:['Download subtitles','Select a published track or convert an existing caption file.','Direct SRT, VTT or a page with caption tracks','.srt,.vtt'],
@@ -104,6 +105,10 @@ const downloads=(()=>{
         if(s?.tier==='platform')slot.append(h('p','','This platform may only offer downloads inside its own app. Use direct file links when the host permits browser access.'))
       }catch{slot.textContent='Enter a valid HTTPS link.'}
     }
+    if(raw&&!yt&&s?.tier!=='drm')try{
+      const kind=DKSources.type(M.link(raw)).kind;
+      if(dk==='video'&&['subs','file','image','audio'].includes(kind))slot.append(button('Open in Universal',()=>showDl('any',raw)));
+    }catch{}
     const original=vals().fmt==='original';
     action.textContent=dk==='video'&&!original?'Convert video':({video:'Get video',audio:original?'Get audio':'Extract audio',subs:'Get subtitles',thumb:'Get thumbnail',file:'Get file'})[dk]||'Get file';
     el('dstream').hidden=!window.showSaveFilePicker||!!local||!raw||!original||!['video','file'].includes(dk)||!!yt||/\.m3u8([?#]|$)/i.test(raw);
@@ -117,8 +122,8 @@ const downloads=(()=>{
     }
     const [title,description,hint,accept]=modes[k];
     hd(['All tools','Downloads'],title,description);
-    el('dopen').hidden=k!=='open';el('dmain').hidden=k==='open';
-    if(k==='open')return;
+    el('dopen').hidden=k!=='open';el('dmain').hidden=['open','any'].includes(k);universal.show(k,u);
+    if(k==='open'||k==='any')return;
     el('hint').textContent=hint;
     el('dlocal').accept=accept?accept+',.zip,application/zip':'';
     const sampleURL=new URL('assets/sample.'+(k==='subs'?'vtt':'webm'),location.href).href;
@@ -302,7 +307,7 @@ const downloads=(()=>{
         else item={...M.identify(M.fileName(local.name),local.type),blob:local};
         M.checkHeader(item,new Uint8Array(await item.blob.slice(0,512).arrayBuffer()))
       } else{
-        url=M.link(selected||input.value.trim());
+        url=DKSources.type(M.link(selected||input.value.trim())).url;
         const yt=youtube(url);
         if(siteOf(url)?.tier==='drm')throw Error('Protected streaming is unsupported.');
         if(yt&&dk!=='thumb')throw Error('Use an exported video file or the Thumbnail tab.');
@@ -331,7 +336,10 @@ const downloads=(()=>{
       if(signal.aborted||e.name==='AbortError')set('Cancelled.');
       else {
         set(e.message||'Could not process the source.');
-        if(url&&!youtube(url)&&siteOf(url)?.tier!=='drm')choices.append(external(url,'Open original','ghost'))
+        if(url&&!youtube(url)&&siteOf(url)?.tier!=='drm'){
+          choices.append(external(url,'Original link ↗','ghost'),button('Try Universal',()=>showDl('any',url)));
+          if(/cannot read/i.test(e.message))choices.append(h('small','mu','Right-click or long-press Original link to save. For social posts, use the provider’s official download control.'))
+        }
       }
     }finally {if(job===controller){job=null;busy(false)}}
   }

@@ -25,6 +25,7 @@ const overrides = {
   zip: ['Files', 'FileArchive', 'Archive manager', 'Create, compress or unpack ZIP and GZ files.'],
   hash: ['Encryption', 'ShieldCheck', 'Checksums', 'Check file integrity using SHA digests.'],
   text: ['Text', 'Type', 'Text lab', 'Transform CSV, JSON, Markdown and more.'],
+  'download-any': ['Files','CloudDownload','Universal downloader','Save any file type from a link or a batch of links.'],
   'download-video': ['Media', 'Download', 'Video downloader', 'Save direct videos, HLS streams or edited clips.'],
   'download-audio': ['Media', 'Headphones', 'Audio extractor', 'Save MP3 or WAV from a video or audio link.'],
   'download-subs': ['Media', 'Captions', 'Download subtitles', 'Save SRT, VTT or plain text captions.'],
@@ -32,10 +33,11 @@ const overrides = {
   'download-open': ['Media', 'Globe', 'Open-license search', 'Find images, recordings and books to reuse.'],
   'download-file': ['Files', 'CloudDownload', 'Direct file downloader', 'Save files directly or pack them into a ZIP.']
 };
-const featured = ['image', 'merge', 'download-video', 'qr', 'compress', 'audio', 'split', 'count', 'imgedit', 'video', 'jpg-pdf',
+const featured = ['download-any', 'image', 'merge', 'download-video', 'qr', 'audio', 'compress', 'count', 'imgedit', 'video', 'jpg-pdf',
   'password', 'thumb', 'sheet', 'json-pretty', 'crop'
 ];
 const special = {
+  'download-any': '#674edd',
   qr: '#0ca37d',
   compress: '#e57b32',
   audio: '#d54994',
@@ -94,6 +96,9 @@ function pathTo(path) {
 function syncStar() {
   let c = CARDS.find(x => x.path === currentPath),
     b = $('#pin');
+  const heading=$('#hd>div');
+  heading.querySelector('.dkw-art')?.remove();
+  if(c)heading.insertAdjacentHTML('afterbegin',art(c));
   b.hidden = !c;
   if (!c) return;
   b.innerHTML = favIc(FAV.has(c.key));
@@ -127,17 +132,23 @@ function showHome(m = 'All', q = '') {
   paintHome()
 }
 
+function art(c){
+  const symbol=icon(c.icn,18);
+  return '<span class="dkw-art group-'+c.group+'" aria-hidden="true" style="--c:'+c.color+'"><i></i><span>'+symbol+'</span></span>'
+}
 function card(c) {
   let d = h('article', 'tc tool');
   d.style.setProperty('--c', c.color);
   let a = h('a', 'launch');
   a.href = '#' + c.path;
-  a.innerHTML = '<span class="tile">' + icon(c.icn, 24) + '</span>';
+  a.innerHTML = art(c);
   a.append(h('b', '', c.title), h('small', '', c.summary));
   a.onclick = e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
-    c.go()
+    if(c.id==='download-any' && /^https?:\/\//i.test(search.value.trim())){
+      const pasted=search.value.trim();search.value='';mq='';showDl('any',pasted)
+    }else c.go()
   };
   let b = h('button', 'star'),
     pinned = FAV.has(c.key);
@@ -172,7 +183,7 @@ function paintHome() {
     GH[mode] : 'Explore tools';
   for (let [k, [icn, label]] of Object.entries(groups)) {
     let b = h('button', 'filter');
-    b.innerHTML = icon(icn, 16);
+    b.innerHTML = k==='All'?icon(icn, 16):'<i aria-hidden="true" class="art-mini group-'+k+'"></i>';
     b.append(label);
     b.setAttribute('aria-pressed', group === k);
     b.onclick = () => {
@@ -240,11 +251,13 @@ const infoPages = {
   faq: ['Frequently asked questions',
     'Can I work offline? • Once the site finishes caching, local tools work offline. Online services still require a connection.',
     'Where are my results? • Open Results in this tab. Download files before refreshing. History stores recent filenames only.',
+    'How do I save several files? • Open Universal downloader. Enter one public file URL per line and confirm permission. Choose Get files, then Save all as ZIP. Each file can also be saved individually.',
     'How do I save a video? • Open Video downloader. Paste an accessible video link or choose a file, select an output, then choose Get video or Convert video and Save. Some platforms only allow their own download controls. Use only content you have permission to download.',
     'Can I process a batch? • Choose Add files. Reorder files with the arrows, run a compatible tool, then save selected outputs together as a ZIP.'
   ],
   news: ['What’s new',
     'DoneKwik v1.0.0 includes a searchable catalog, direct tool links, custom QR codes, social mockups, PDF password protection, Hindi text conversion and code formatters.',
+    'Universal downloader supports a list of public files, original saves and batch ZIPs. The video workspace also accepts local media export ZIPs.',
     'Use Ctrl K or ⌘ K from any screen to search. Drop files to find compatible tools.'
   ],
   disclaimer: ['Disclaimer',
@@ -306,8 +319,13 @@ $('#back').onclick = () => {
 if (/Mac|iPhone/.test(navigator.platform)) $('kbd').textContent = '⌘ K';
 search.oninput = () => {
   mq = search.value.trim().toLowerCase();
+  if(/^https?:\/\//i.test(mq))mq='universal downloader';
   group = 'All';
   paintHome()
+};
+search.onpaste=e=>{
+  const s=e.clipboardData?.getData('text/plain')?.trim();
+  if(s?.includes('\n')&&/^https?:\/\//i.test(s)){e.preventDefault();search.value='';search.oninput();showDl('any',s)}
 };
 search.onkeydown = e => {
   if (e.key === 'Escape') {
@@ -320,7 +338,7 @@ search.onkeydown = e => {
     let u = search.value.trim();
     search.value = '';
     search.oninput();
-    showDl('video', u)
+    showDl('any', u)
   } else $('#hgrid .launch')?.click()
 };
 addEventListener('keydown', e => {
@@ -365,7 +383,7 @@ $('.links').innerHTML = '<div>' + $('.brand').outerHTML +
 for (let [name, ids] of [
     ['Image tools', ['image', 'compress', 'crop', 'imgedit', 'palette']],
     ['PDF tools', ['merge', 'split', 'jpg-pdf', 'protect', 'unlock']],
-    ['More tools', ['qr', 'audio', 'video', 'password', 'json-pretty']],
+    ['More tools', ['download-any', 'qr', 'audio', 'video', 'password', 'json-pretty']],
     ['DoneKwik', []]
   ]) {
   let col = h('div');
@@ -374,7 +392,7 @@ for (let [name, ids] of [
   if (ids.length)
     for (let id of ids) {
       let a = h('a', '', CARDS.find(c => c.id === id).title);
-      a.href = '#t-' + id;
+      a.href = '#' + CARDS.find(c => c.id === id).path;
       col.append(a)
     }
   else

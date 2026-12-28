@@ -30,8 +30,8 @@ with sync_playwright() as pw:
     a.route(re.compile(r'^https://(i\.ytimg\.com|stickershop\.line-scdn\.net)/'),lambda route:route.fulfill(path=f/'photo.png',content_type='image/png',headers={'Access-Control-Allow-Origin':'*'}))
     a.goto(sys.argv[1]);a.evaluate('document.fonts.ready.then(()=>true)')
     cat=a.evaluate("CARDS.map(c=>[c.id,c.group,c.title,c.path])")
-    record('Catalog count and unique paths',len(cat)==len({r[3] for r in cat})==113)
-    (root/'catalog.md').write_text('# DoneKwik v1.0.0 catalog\n\n113 entries, including six downloader and search modes. Related tasks can share the same converter.\n\n| Category | Tool | URL fragment |\n|---|---|---|\n'+''.join('| '+g+' | '+n+' | `#'+p+'` |\n' for _,g,n,p in sorted(cat,key=lambda r:(r[1],r[2]))))
+    record('Catalog count and unique paths',len(cat)==len({r[3] for r in cat})==114)
+    (root/'catalog.md').write_text('# DoneKwik v1.0.0 catalog\n\n114 entries, including seven downloader and search modes. Related tasks can share the same converter.\n\n| Category | Tool | URL fragment |\n|---|---|---|\n'+''.join('| '+g+' | '+n+' | `#'+p+'` |\n' for _,g,n,p in sorted(cat,key=lambda r:(r[1],r[2]))))
     for tool,group,inputs in a.evaluate("tools.filter(t=>t.advanced).map(t=>[t.id,t.cat,t.any?'*':t.in])"):
         try:
             files=[]
@@ -124,7 +124,7 @@ with sync_playwright() as pw:
     for width in [390,1440]:
         a.set_viewport_size({'width':width,'height':844})
         bad=a.evaluate("""()=>{const bad=[];for(let c of CARDS){c.go();if(document.documentElement.scrollWidth>innerWidth+1||(!cur&&!c.id.startsWith('download-')))bad.push(c.id)}showHome('All');return bad}""")
-        record(str(width)+'px · all 113 entries open without horizontal page overflow',not bad,','.join(bad))
+        record(str(width)+'px · all 114 entries open without horizontal page overflow',not bad,','.join(bad))
     record('No uncaught page errors',not errors,', '.join(errors)[:300])
     b.close()
 ok=sum(1 for _,v,_ in report if v);print('SUMMARY',ok,'passed',len(report)-ok,'failed')

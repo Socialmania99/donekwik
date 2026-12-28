@@ -7,7 +7,7 @@
 <meta name="application-version" content="1.0.0">
 <meta name="theme-color" content="#5a3fd0">
 <meta property="og:title" content="DoneKwik">
-<meta property="og:description" content="Explore 113 free tools for images, PDFs, video, social posts, text and code.">
+<meta property="og:description" content="Explore 114 free tools for images, PDFs, video, social posts, text and code.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DoneKwik">
 <link rel="manifest" href="manifest.webmanifest">
@@ -75,12 +75,12 @@ select:focus,textarea:focus,input:focus{outline:2px solid color-mix(in srgb,var(
 .dinfo{display:flex;gap:12px;margin-top:10px;align-items:center}.dinfo img{width:120px;border-radius:12px}
 @media (max-width:1180px){.work{grid-template-columns:minmax(0,1fr)}#det{position:static;border-left:0;border-top:1px solid var(--bd);min-height:0;max-height:none}}
 @media (max-width:820px){.app{grid-template-columns:minmax(0,1fr)}#nav{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:10px;gap:4px}.logo,.nl{display:none}.ns,.ng{flex-direction:row;margin:0}.top{position:static}.panel{padding:16px}.usage{display:none}}
-</style><link rel="stylesheet" href="assets/studio.css"><link rel="stylesheet" href="assets/downloads.css">
+</style><link rel="stylesheet" href="assets/studio.css?asset=3f070ac5879a"><link rel="stylesheet" href="assets/downloads.css?asset=2098b484cbcc">
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/pdf-lib.min.js"></script>
 <script src="./vendor/lame.min.js"></script>
 <script src="./vendor/marked.min.js"></script>
-<script src="assets/heic.js"></script>
+<script src="assets/heic.js?asset=54f1326c0b8e"></script>
 </head><body><div class="app">
 <noscript><p style="padding:2rem;font:16px system-ui">DoneKwik needs JavaScript. Please turn it on to convert, edit and download files.</p></noscript>
 <header><div class="wrap">
@@ -89,7 +89,7 @@ select:focus,textarea:focus,input:focus{outline:2px solid color-mix(in srgb,var(
 <section id="hero"><div class="sky"></div><h1>Everyday tools, <em>done kwik.</em></h1>
 <p>Convert, edit and create with <span id="count"></span> free tools. No sign-up needed.</p>
 <label class="searchbox"><i data-i="search" data-s="22"></i><input id="gs" type="search" placeholder="Search tools or paste a link…" aria-label="Search tools or paste a link"><kbd>Ctrl K</kbd></label>
-<label id="hdrop" tabindex="0"><input type="file" multiple hidden id="hf"><span id="upicon"></span>or drag and drop files here</label></section>
+<div class="hero-actions"><a href="#download-any" id="quickDl"><i data-i="download"></i>Universal downloader</a><label id="hdrop" tabindex="0"><input type="file" multiple hidden id="hf"><span id="upicon"></span>Drop files or browse</label></div></section>
 <div class="work wrap"><main class="panel" id="main">
 <div class="hd" id="hd"><div><div id="bc"></div><h1 id="ttl"></h1><p class="mu" id="sub"></p></div><div class="hr2"><button class="ghost" id="back">← Back</button><button id="pin" aria-label="Favorite" class="ghost" hidden></button></div></div>
 <div id="home"><div id="sg"></div>
@@ -454,7 +454,7 @@ async function cia(id){const j=await cj('https://archive.org/metadata/'+id),fl=(
  return{files:fl.map(f=>({label:f.name+(f.size?' ('+csize(+f.size)+')':''),url:'https://archive.org/download/'+id+'/'+encodeURIComponent(f.name).replace(/%2F/g,'/')}))}}
 function ocard(it){const d=document.createElement('div');d.className='tc';if(it.thumb){const i=new Image();i.src=it.thumb;i.loading='lazy';i.alt='';i.style.cssText='width:100%;height:130px;object-fit:cover';d.append(i)}
  const b=document.createElement('div');b.className='tb';b.innerHTML='<b></b><small></small><small></small><div class="act" style="margin-top:6px"></div>';b.children[0].textContent=it.title||'Untitled';b.children[1].textContent=it.by?'by '+it.by:'';b.children[2].textContent='License: '+it.lic;const f=b.children[3];
- const files=l=>l.forEach(x=>{let url;try{url=DKMedia.link(x.url)}catch{return}const a=document.createElement('a');a.className="btn";a.style.cssText='text-decoration:none;font-size:.8rem;padding:6px 10px';a.textContent='⬇ '+x.label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';f.append(a);const get=h('button','ghost','Use in DoneKwik');get.onclick=()=>showDl('file',url);f.append(get)});
+ const files=l=>l.forEach(x=>{let url;try{url=DKMedia.link(x.url)}catch{return}const a=document.createElement('a');a.className="btn";a.style.cssText='text-decoration:none;font-size:.8rem;padding:6px 10px';a.textContent='⬇ '+x.label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';f.append(a);const get=h('button','ghost','Use in DoneKwik');get.onclick=()=>showDl('any',url);f.append(get)});
  if(it.files)files(it.files);
  if(it.ia){const m=document.createElement('button');m.className='ghost';m.textContent='Show files';m.onclick=()=>{m.disabled=true;m.textContent='Loading…';cia(it.ia).then(j=>{m.remove();j.files?files(j.files):f.textContent=j.error}).catch(e=>{m.disabled=false;m.textContent='Retry files';m.title=e.message})};f.append(m)}
  if(/^https:\/\//i.test(it.page)){const p=document.createElement('a');p.href=it.page;p.target='_blank';p.rel='noopener noreferrer';p.textContent='Source ↗';p.style.fontSize='.78rem';f.append(p)}d.append(b);return d}
@@ -483,14 +483,14 @@ let FAV=new Set();try{FAV=new Set(JSON.parse(localStorage.getItem('dk-fav')||'[]
 const sfav=()=>{try{localStorage.setItem('dk-fav',JSON.stringify([...FAV]))}catch(e){}};
 let sel=null,mode='All',mq='',view='grid';
 </script>
-<script src="assets/compat.js"></script><script src="assets/icons.js"></script>
-<script src="assets/beautify.min.js"></script>
-<script src="assets/beautify-css.min.js"></script>
-<script src="assets/beautify-html.min.js"></script>
-<script src="assets/crypto-js.min.js"></script>
-<script src="assets/krutidev.js"></script>
-<script src="assets/qr.js"></script>
-<script src="assets/protect.js"></script><script src="assets/extra.js"></script>
+<script src="assets/compat.js?asset=98e6659cf2c9"></script><script src="assets/icons.js?asset=3e547c8c0bad"></script>
+<script src="assets/beautify.min.js?asset=88dc8811bca8"></script>
+<script src="assets/beautify-css.min.js?asset=c965fbb253da"></script>
+<script src="assets/beautify-html.min.js?asset=9891f3bc2c54"></script>
+<script src="assets/crypto-js.min.js?asset=769a555de553"></script>
+<script src="assets/krutidev.js?asset=0d5aa0071497"></script>
+<script src="assets/qr.js?asset=3a377dc57683"></script>
+<script src="assets/protect.js?asset=5331d84c0cf6"></script><script src="assets/extra.js?asset=82db321136ce"></script>
 <script>
 tools.forEach(t=>{
  const s=document.createElement('section');s.id='t-'+t.id;s.hidden=true;
@@ -522,7 +522,7 @@ tools.forEach(t=>{
   catch(e){prog(0,'⚠ '+(e.message||e))}go.disabled=false;$('.act .ghost',s).disabled=false;s.querySelectorAll('input[type=password]').forEach(e=>e.value='')}});
 /* cards */
 const CC={Download:'#3b82f6',Convert:'#7c5cf0',Edit:'#e0489b',Files:'#10a37f',Text:'#e59a13'},GH={Download:'Downloaders',Convert:'Converters',Edit:'Editors',Files:'File tools',Text:'Extras'};
-const DC=[['video','vid2','Video downloader','MP4 WebM MOV TS HLS M3U8 direct link video clip','Save an accessible video or edit a clip.'],['audio','headphones','Audio extractor','MP3 WAV','Extract sound from audio and video files.'],['subs','msg','Subtitles','SRT VTT TXT','Read and convert published subtitles.'],['thumb','image','Thumbnails','JPG PNG WebP','Save a video frame or public poster.'],['open','search','Open-license search','Openverse Commons Archive Gutenberg','Browse licensed media and books.'],['file','link','Direct file','Any public file link','Save an accessible file or a ZIP.']];
+const DC=[['any','link','Universal downloader','any url save file batch bulk files links documents archives github dropbox drive','Save files from one or more public links.'],['video','vid2','Video downloader','MP4 WebM MOV TS HLS M3U8 direct link video clip','Save an accessible video or edit a clip.'],['audio','headphones','Audio extractor','MP3 WAV','Extract sound from audio and video files.'],['subs','msg','Subtitles','SRT VTT TXT','Read and convert published subtitles.'],['thumb','image','Thumbnails','JPG PNG WebP','Save a video frame or public poster.'],['open','search','Open-license search','Openverse Commons Archive Gutenberg','Browse licensed media and books.'],['file','link','Direct file','Any public file link','Save an accessible file or a ZIP.']];
 const CARDS=[...DC.map(([k,ico,n,fm,d])=>({cat:'Download',ico,n,fm,h:d,go:()=>{showDl(k);select({k:'c',c:CARDS.find(c=>c.n===n)})}})),...tools.map(t=>({cat:t.cat,ico:IK[t.id]||'file',n:t.n,fm:t.fm,h:t.h,tid:t.id,inn:t.in,any:t.any,go:()=>openTool(t.id)}))];
 CARDS.forEach(c=>c.key=c.cat+':'+c.n);
 function openTool(id,files){const t=tools.find(x=>x.id===id);show('t-'+id,t.cat);hd(['All tools',t.group||t.cat],t.title||t.n,t.h);if(files)t.set(files);select({k:'c',c:CARDS.find(c=>c.tid===id)})}
@@ -553,12 +553,12 @@ function suggest(files){if(!files.length)return;const ids=new Set(),sg=$('#sg');
  let b=h('button','ghost','Dismiss');b.onclick=()=>sg.replaceChildren();$('.act',sg).append(b);sg.scrollIntoView({block:'center'})}
 const hdrop=$('#hdrop');hdrop.ondragover=e=>{e.preventDefault();hdrop.classList.add('on')};hdrop.ondragleave=()=>hdrop.classList.remove('on');hdrop.ondrop=e=>{e.preventDefault();hdrop.classList.remove('on');suggest([...e.dataTransfer.files])};$('#hf').onchange=e=>{showHome('All');suggest([...e.target.files]);e.target.value=''};
 $('#addf').onclick=()=>$('#af').click();$('#af').onchange=e=>{showHome('All');suggest([...e.target.files]);e.target.value=''};
-</script><script src="assets/media.js"></script><script src="assets/downloads.js"></script><script src="assets/ui.js"></script><script>
+</script><script src="assets/sources.js?asset=50070db0fa51"></script><script src="assets/media.js?asset=20214c352bc7"></script><script src="assets/downloads.js?asset=a9401c21faac"></script><script src="assets/universal.js?asset=fbbdbbf0d54b"></script><script src="assets/ui.js?asset=a30e1a9670d1"></script><script>
 const root=document.documentElement,isDark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
 function theme(t){root.dataset.theme=t;$('#theme').innerHTML=ic(t==='dark'?'sun':'moon',18);try{localStorage.setItem('dk-theme',t)}catch(e){}}
 let t0=null;try{t0=localStorage.getItem('dk-theme')}catch(e){}theme(t0||(isDark()?'dark':'light'));$('#theme').onclick=()=>theme(isDark()?'light':'dark');
 route();drawH();usage();
 
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 addEventListener('unhandledrejection',e=>{console.error(e.reason)});
 </script></body></html>
