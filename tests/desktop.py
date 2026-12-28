@@ -2,6 +2,7 @@
 import sys, os, tempfile, json, threading, subprocess, functools
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parent/'desktop'))
@@ -56,6 +57,22 @@ with tempfile.TemporaryDirectory() as temp:
         audio=run('clip.mp4','Audio '+ext)[0]
         check('FFmpeg '+ext,audio.suffix=='.'+ext.lower() and tracks(audio)=={'audio'})
     check('MP4 preference yields playable output',tracks(run('clip.mp4','MP4 if available')[0])=={'audio','video'})
+    # Reproduce a machine where only yt-dlp is available. Hide PATH from
+    # the child process too, so yt-dlp can't silently use the system FFmpeg.
+    binary=dk.engine()
+    with patch.dict(os.environ,{'PATH':''}),patch.object(dk.tools,'find',side_effect=lambda name: binary if name=='yt-dlp' else None):
+        no_tools=run('clip.mp4')[0]
+        low=run('clip.mp4','Up to 720p')[0]
+        mp4=run('clip.mp4','MP4 if available')[0]
+        explicit=run('clip.mp4',selection=next(iter(run('clip.mp4',probe=True).values())))[0]
+        check('No video-only option offered without FFmpeg',all('+ba/' not in s for s in run('split.mpd',probe=True).values()))
+        for fmt in ('Audio MP3','Captions SRT'):
+            try:run('clip.mp4',fmt);raise AssertionError(fmt+' should require FFmpeg')
+            except RuntimeError as e:check(fmt+' explains how to repair tools','Repair tools' in str(e))
+        try:run('split.mpd');raise AssertionError('Saved a video without audio')
+        except RuntimeError as e:check('Separate tracks require repair when FFmpeg is absent','Repair tools' in str(e))
+    for mode,item in [('Automatic',no_tools),('720p',low),('MP4',mp4),('Manual',explicit)]:
+        check(mode+' downloads with yt-dlp alone and retains sound',tracks(item)=={'video','audio'})
     previous=(out/'restricted.bin').read_bytes()
     try:run('restricted.bin?access=fixture','Direct file');raise AssertionError('overwrite')
     except FileExistsError:check('Does not overwrite existing files',(out/'restricted.bin').read_bytes()==previous)

@@ -248,7 +248,7 @@ function appDownloads(page) {
     {id:'desktop',title:'Desktop downloader',platform:'Windows, macOS & Linux',group:'Media',icn:'Laptop',color:'#6554e5',
       description:'Choose a video format, combine video and audio, or save a batch of up to 25 files. Uses yt-dlp and FFmpeg on your computer.',
       action:'Download desktop ZIP',help:'Desktop setup',
-      steps:['Extract the ZIP. On Windows, review and run Setup-Windows.cmd once. Open Start-Windows.cmd to launch the app.',
+      steps:['Extract all files to a new folder. Run Setup-Windows.cmd once. On Windows x64, approve the tool downloads and wait for all four checks. Use Start-Windows.cmd next time or Repair tools for missing components.',
         'On macOS or Linux, follow README.md to install Python with Tk and the media tools. Run python3 DoneKwik.py in the extracted folder.',
         'Paste a video link, confirm permission and choose Find formats. Select a format and click Download. For documents and archives, choose Direct file.']},
     {id:'companion',title:'Browser companion',platform:'Chrome & Edge on desktop',group:'Web',icn:'MousePointer2',color:'#337cca',

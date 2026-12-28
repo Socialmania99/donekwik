@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as pw:
         check('Rejected invalid link '+str(len(passed)+1),not a.evaluate('s=>!!DKSources.publicPost(s)',value))
     a.select_option('#player-os','win');a.select_option('#player-fmt','720')
     with zipfile.ZipFile(download('#desktop-app')) as package:
-        check('Desktop ZIP contains the real engine and launcher',all(package.read(name)==(root.parent/'desktop'/name).read_bytes() for name in ('DoneKwik.py','Start-Windows.cmd','Setup-Windows.cmd','README.md')))
+        check('Desktop ZIP contains the real engine and launcher',all(package.read(name)==(root.parent/'desktop'/name).read_bytes() for name in ('DoneKwik.py','ToolSetup.py','Start-Windows.cmd','Setup-Windows.cmd','README.md')))
         check('Job includes only the public post and output options',json.loads(package.read('links.json'))=={'links':[url],'preset':'Up to 720p','language':'en'})
     a.click('.dk-advanced > summary')
     win=download('.player-pane .act .ghost')

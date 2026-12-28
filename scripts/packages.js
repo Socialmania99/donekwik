@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const groups={
-  desktop:['DoneKwik.py','Setup-Windows.cmd','Start-Windows.cmd','README.md'],
+  desktop:['DoneKwik.py','ToolSetup.py','Setup-Windows.cmd','Start-Windows.cmd','README.md'],
   companion:['README.md','direct.js','icon.png','manifest.json','popup.css','popup.html','popup.js','sources.js','worker.js']
 };
 const packages={};

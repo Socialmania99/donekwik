@@ -1,4 +1,5 @@
 """DoneKwik v1.0.0. User-initiated local downloads. No server or browser session access."""
+import ToolSetup as tools
 import ipaddress
 import json
 import os
@@ -54,16 +55,13 @@ def public_name(name):
 
 
 def engine():
-    exe = shutil.which('yt-dlp')
-    if exe:
-        return [exe]
-    from importlib.util import find_spec
-    if find_spec('yt_dlp'):
-        return [sys.executable, '-m', 'yt_dlp']
-    raise RuntimeError('Install yt-dlp first. See the included setup guide.')
+    command = tools.find('yt-dlp')
+    if not command:
+        raise RuntimeError('Choose Repair tools to install yt-dlp or follow README.md.')
+    return command
 
 
-def sources(info):
+def sources(info, merge=True):
     if info.get('_type') in {'playlist','multi_video'}:
         entries = info.get('entries') or []
         if not entries:
@@ -77,7 +75,7 @@ def sources(info):
         if f.get('has_drm') or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',key):
             continue
         v, a = f.get('vcodec') != 'none', f.get('acodec') != 'none'
-        if not v and not a:
+        if (not v and not a) or (v and not a and not merge):
             continue
         size = f.get('filesize') or f.get('filesize_approx')
         desc = [key, str(f.get('ext') or ''), str(f.get('resolution') or f.get('format_note') or '')]
@@ -91,13 +89,19 @@ def sources(info):
     return result
 
 
-def options(preset, lang, selection=None):
+def options(preset, lang, selection=None, merge=True):
     if selection:
         if not re.fullmatch(r'[\w-]+(?:\+ba/[\w-]+)?',selection,re.ASCII):
             raise ValueError('Invalid format selection.')
+        if not merge:
+            if '+' in selection:
+                raise RuntimeError('This track needs FFmpeg. Choose Repair tools and retry.')
+            return ['-f',selection,'--fixup','never']
         return ['-f',selection,'--merge-output-format','mp4/mkv']
     if preset not in PRESETS or preset=='Direct file':
         raise ValueError('Invalid media option.')
+    if not merge and (preset.startswith('Audio ') or preset=='Captions SRT'):
+        raise RuntimeError('This conversion requires FFmpeg and ffprobe. Choose Repair tools and retry.')
     if preset.startswith('Audio '):
         kind=preset.split()[1].lower()
         return ['-x','--audio-format',kind]+(['--audio-quality','192K'] if kind=='mp3' else [])
@@ -108,6 +112,11 @@ def options(preset, lang, selection=None):
                 '--sub-format','vtt/best']+(['--convert-subs','srt'] if preset.endswith('SRT') else [])
     if preset=='Thumbnail':
         return ['--skip-download','--write-thumbnail']
+    if not merge:
+        combined = 'b[ext=mp4]/b' if preset.startswith('MP4') else 'b'
+        if preset.startswith('Up to'):
+            combined = f'b[height<=?{preset.split()[-1][:-1]}]'
+        return ['-f',combined,'--fixup','never']
     args=['--merge-output-format','mp4/mkv']
     if preset.startswith('Up to'):
         limit=preset.split()[-1][:-1]
@@ -186,16 +195,28 @@ class Engine:
                        '--no-remote-components','--no-colors','--windows-filenames','--restrict-filenames','--newline',
                        '--match-filters','!is_live','--socket-timeout','25','--retries','2','--fragment-retries','2',
                        '--abort-on-unavailable-fragments','--no-mtime']
+        ffmpeg, ffprobe, deno = (tools.find(n) for n in ('ffmpeg','ffprobe','deno'))
+        merge = bool(ffmpeg and ffprobe)
+        env = os.environ.copy()
+        if merge:
+            dirs = list(dict.fromkeys(str(Path(cmd[0]).parent) for cmd in (ffmpeg,ffprobe)))
+            if len(dirs)==1:
+                args+=['--ffmpeg-location',dirs[0]]
+            env['PATH']=os.pathsep.join(dirs+[env.get('PATH','')])
+        if deno:
+            args+=['--js-runtimes','deno:'+deno[0]]
+        elif any((url.urlsplit(raw).hostname or '').endswith(h) for h in ('youtube.com','youtu.be','youtube-nocookie.com')):
+            self.log('Deno is missing. Choose Repair tools for full YouTube support.')
         if probe:
             args+=['--dump-single-json','--skip-download']
         else:
-            if not all(shutil.which(binary) for binary in ('ffmpeg','ffprobe')) and preset not in ('Thumbnail','Captions VTT'):
-                raise RuntimeError('Install FFmpeg including ffprobe, then reopen DoneKwik.')
-            args+=options(preset,lang,selection)
+            args+=options(preset,lang,selection,merge)
+            if not merge and not selection and preset in PRESETS[:5]:
+                self.log('FFmpeg or ffprobe missing. Trying a single file with audio and video. Use Repair tools for separate tracks.')
             args+=['-o','%(title).100B [%(id).60B].%(ext)s']
         # A fresh work directory prevents leftovers from being reported as a download.
         with tempfile.TemporaryDirectory(prefix='.donekwik-',dir=None if probe else dest) as tmp:
-            self.process=subprocess.Popen(args+['--',raw],cwd=tmp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+            self.process=subprocess.Popen(args+['--',raw],cwd=tmp,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                  stdin=subprocess.DEVNULL,text=True,encoding='utf-8',errors='replace',creationflags=FLAGS,
                  start_new_session=os.name!='nt')
             if self.stopped.is_set(): self.cancel()
@@ -210,10 +231,15 @@ class Engine:
             code=self.process.wait();self.process=None
             self.check()
             if code:
+                if not merge and 'format is not available' in error.lower():
+                    raise RuntimeError('This quality is unavailable as a single file. Choose Repair tools, then Find formats.')
                 raise RuntimeError(error or 'Source unavailable. Review the messages above.')
             if probe:
                 if not info:raise ValueError('No accessible video metadata found.')
-                return sources(info)
+                result=sources(info,merge)
+                if not merge:
+                    self.log('Separate video tracks require FFmpeg. Choose Repair tools to enable them.')
+                return result
             outputs=[]
             for file in Path(tmp).iterdir():
                 if file.is_symlink() or not file.is_file() or file.suffix in ('.part','.ytdl','.temp') or not file.stat().st_size:
@@ -293,6 +319,54 @@ def main():
     outputs.bind('<<ComboboxSelected>>',lambda e:selected.set(default))
     def post(message):
         queue_ui.put(('line',message))
+    def busy(message):
+        nonlocal current
+        current=Engine(post)
+        status.set(message)
+        for button in (inspect,download,fix):button.configure(state='disabled')
+        stop.configure(state='normal');links.configure(state='disabled');bar.start(12)
+        return current
+    def repair():
+        if current:return
+        forget()
+        job=busy('Checking the installed tools…')
+        def check_versions():
+            try:
+                packages=tools.inspect_tools(post)
+                job.check()
+                if not packages:
+                    queue_ui.put(('done','All four tools are ready. Choose Find formats or Download.'))
+                elif tools.can_install():
+                    queue_ui.put(('confirm',packages))
+                else:
+                    queue_ui.put(('done','See README.md to install the missing tools on this system.'))
+            except Exception as exc:
+                queue_ui.put(('done',str(exc)))
+        threading.Thread(target=check_versions,daemon=True).start()
+    def confirm(packages):
+        job=current
+        size=sum(p.size for p in packages)/1048576
+        summary='\n'.join('• '+p.title for p in packages)
+        prompt=(f'Download and verify these Windows tools from GitHub Releases ({size:.1f} MiB)?\n\n'
+                f'{summary}\n\nInstall for your account in\n{tools.local_dir()}\n\n'
+                'Your system PATH will stay unchanged. No video link will be sent during repair.')
+        if job.stopped.is_set() or not messagebox.askyesno('DoneKwik · Repair tools',prompt,parent=window):
+            queue_ui.put(('done','Repair cancelled. Direct files and available combined videos still work.'))
+            return
+        status.set('Installing tools… See Activity for progress.')
+        def worker():
+            try:
+                failed=tools.repair(packages,post,job.check)
+                job.check()
+                pending=tools.inspect_tools(post)
+                if pending or failed:
+                    summary='Some tools still need attention. See Activity and README.md, then retry Repair tools.'
+                else:
+                    summary='All four tools are ready. Choose Find formats or Download.'
+            except Exception as exc:
+                summary=str(exc)
+            queue_ui.put(('done',summary))
+        threading.Thread(target=worker,daemon=True).start()
     def start(probe):
         nonlocal current
         if current:return
@@ -303,12 +377,9 @@ def main():
             status.set('Find formats needs one link. Download accepts 1 to 25.');return
         if not location.get().strip():
             status.set('Choose a download folder.');return
-        current=job=Engine(post)
+        job=busy('Reading the source…' if probe else 'Downloading…')
         opt,language,folder_path=preset.get(),lang.get().strip(),location.get()
         chosen=formats.get(selected.get()) if len(urls)==1 else None
-        status.set('Reading the source…' if probe else 'Downloading…')
-        inspect.configure(state='disabled');download.configure(state='disabled');stop.configure(state='normal')
-        links.configure(state='disabled');bar.start(12)
         def worker():
             success=0;failed=0
             for i,raw in enumerate(urls):
@@ -333,6 +404,7 @@ def main():
     inspect=ttk.Button(buttons,text='Find formats',command=lambda:start(True));inspect.pack(side='left')
     download=ttk.Button(buttons,text='Download',command=lambda:start(False));download.pack(side='left',padx=8)
     stop=ttk.Button(buttons,text='Cancel',command=cancel,state='disabled');stop.pack(side='left')
+    fix=ttk.Button(buttons,text='Repair tools',command=repair);fix.pack(side='left',padx=8)
     def clear():
         if current:return
         links.delete('1.0','end');consent.set(False);forget();status.set('Ready')
@@ -355,7 +427,10 @@ def main():
                 log.configure(state='disabled')
             elif key=='formats':
                 forget();formats.update(value);chooser.configure(values=[default,*formats.keys()])
+            elif key=='confirm':
+                confirm(value)
             elif key=='done':
+                fix.configure(state='normal')
                 current=None;bar.stop();status.set(value)
                 links.configure(state='normal');inspect.configure(state='normal');download.configure(state='normal');stop.configure(state='disabled')
         if closing and not current:window.destroy()
@@ -373,12 +448,13 @@ def main():
     except (OSError,ValueError,AttributeError):pass
     window.protocol('WM_DELETE_WINDOW',close)
     post('DoneKwik '+VERSION+' · Local mode')
-    for name in ['yt-dlp','ffmpeg','ffprobe','deno']:
-        present=bool(shutil.which(name))
-        if name=='yt-dlp':
-            try:present=bool(engine())
-            except RuntimeError:pass
-        post(name+('   ready' if present else '   missing · see setup guide'))
+    missing=[]
+    for name,command in tools.discover().items():
+        if not command:missing.append(name)
+        post(name+('   detected' if command else '   missing · choose Repair tools'))
+    if missing:
+        status.set('Missing '+', '.join(missing)+'. Choose Repair tools for full video support.')
+    if '--setup' in sys.argv[1:]:window.after(250,repair)
     links.focus_set();poll();window.mainloop()
 
 

@@ -42,6 +42,7 @@ const DKPlayer=(()=>{
       'cd /d "%USERPROFILE%" || exit /b 1',
       'if not exist "Downloads\\DoneKwik" mkdir "Downloads\\DoneKwik"',
       'cd /d "Downloads\\DoneKwik" || exit /b 1',
+      'set "PATH=%LOCALAPPDATA%\\DoneKwik\\tools\\bin;%PATH%"',
       'for %%T in (yt-dlp ffmpeg ffprobe deno) do (','  where /q %%T || (','    echo Missing %%T. Follow Desktop setup in DoneKwik and open this launcher again.','    pause','    exit /b 1','  )',')',
       'echo '+cmd,'choice /m "Start this one local job"','if errorlevel 2 exit /b 1',cmd,
       'if errorlevel 1 (','  echo Download failed. See the source error above.','  pause','  exit /b 1',')',
@@ -63,7 +64,7 @@ const DKPlayer=(()=>{
       if(job)zip.file('links.json',JSON.stringify(job,null,2));
       const file=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
       await save('DoneKwik-v1.0.0-'+(group==='desktop'?'Desktop':'Browser-Companion')+'.zip',file);
-      status(group==='desktop'?'Extract the ZIP. On Windows, run Setup-Windows.cmd once, then Start-Windows.cmd. On macOS or Linux, follow README.md.':'Extract the ZIP. Open Extensions in Chrome or Edge, enable Developer mode and choose Load unpacked. Select the extracted folder.')
+      status(group==='desktop'?'Extract all files. Run Setup-Windows.cmd once and approve the tool downloads on Windows x64. Use Repair tools for missing components. On macOS or Linux, follow README.md.':'Extract the ZIP. Open Extensions in Chrome or Edge, enable Developer mode and choose Load unpacked. Select the extracted folder.')
     }catch(e){status('Unable to create the package. '+e.message)}
   }
   function helpers(parent,status){
@@ -87,7 +88,7 @@ const DKPlayer=(()=>{
     const fmt=choice(fields,'player-fmt',mode==='video'?'Quality limit':'Format',formats[mode],{video:'best',audio:'mp3',subs:'vtt'}[mode]);
     const lang=mode==='subs'?choice(fields,'player-lang','Caption language',languages,'en'):null;
     const copy=h('button','btn','Copy download command'),file=h('button','ghost');
-    steps.append(h('summary','','Desktop setup · one time'),h('p','','Use current versions of yt-dlp, FFmpeg and Deno. Install missing packages yourself, then open a new terminal. Windows instructions use WinGet and macOS uses Homebrew.'),guide,
+    steps.append(h('summary','','Desktop setup · one time'),h('p','','On Windows x64, open the extracted desktop app and choose Repair tools. For manual setup, install yt-dlp, FFmpeg with ffprobe and Deno. The commands below use WinGet on Windows or Homebrew on macOS.'),guide,
       link('https://github.com/yt-dlp/yt-dlp/wiki/Installation','yt-dlp installation ↗'),document.createTextNode(' · '),link('https://ffmpeg.org/download.html','FFmpeg ↗'),document.createTextNode(' · '),link('https://deno.com/','Deno ↗'));
     buttons.append(copy,file);
     const advanced=h('details','dk-advanced'),app=h('button','btn','Get desktop app with this link'),appStatus=h('p','mu');
@@ -105,7 +106,7 @@ const DKPlayer=(()=>{
     function update(){
       cmd.textContent=get();guide.textContent=setup[os.value];
       const win=os.value==='win';
-      hint.textContent='This ZIP includes the public post link and your settings. '+(win?'Extract it, run Setup-Windows.cmd once, then Start-Windows.cmd.':'Extract it and follow README.md to run DoneKwik.py with Python 3 and Tk.')+' Select Find formats or Download. Source permissions and availability apply.';
+      hint.textContent='This ZIP includes the public post link and your settings. '+(win?'Extract all files, run Setup-Windows.cmd and approve the tool downloads on Windows x64. Choose Repair tools if a tool is missing.':'Extract it and follow README.md to run DoneKwik.py with Python 3 and Tk.')+' Select Find formats or Download. Source permissions and availability apply.';
       appStatus.textContent='';
       note.textContent='Paste into '+(win?'PowerShell':'Terminal')+' in the folder where you want your file. '+(win?'Or review and run the .cmd launcher.':'Or review the launcher and run it with sh in Terminal.')+' Launchers save in Downloads/DoneKwik.';
       file.textContent=win?'Save Windows launcher (.cmd)':'Save shell launcher (.sh)';
