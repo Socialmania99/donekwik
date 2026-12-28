@@ -1,38 +1,46 @@
 # DoneKwik v1.0.0
 
-**28 December 2026** · Prepared for Socialmania99/donekwik
+**28 December 2026** · Browser-only build for Socialmania99/donekwik
 
-This release packages the browser application and the optional download service separately from any live deployment. The [catalog](tests/catalog.md) provides a direct link fragment for each tool or preset. See the [README](README.md) for local preview, GitHub Pages and optional service configuration.
+The [catalog](tests/catalog.md) lists 113 tools and presets across nine categories. Both ZIPs include the same ready-to-host website. No application server, download proxy, command-line downloader or externally hosted script is required. See the [README](README.md) for setup, file limits and example workflows.
 
-## Highlights
+## What changed
 
-- A responsive homepage with light and dark appearances, keyword and link search, category filters, grid and list views, and a direct link for each tool.
-- Favorites, local history, a results view and file handoff between compatible tools. The guides in the footer walk through photo compression, PDF assembly and QR creation.
-- File handling includes batch conversions, a crop preview, target-size compression, page ranges, PDF passwords, selected-sheet export, duplicate filenames in archives and subtitle retiming.
-- New browser workflows include QR creation, social image slicing, post design, Hindi typing conversion, list cleanup, live camera preview and a JSON tree viewer.
-- Six local dependency bundles plus fonts, icons, artwork, workers and supporting libraries. The optional server can run separately from the static website.
+- Get a direct video at original quality, or select a browser-supported format and adjust dimensions, playback speed, quality, sound and clip boundaries. Try the included three-second clip or timed caption file.
+- Drop a media export ZIP into Video, Audio, Subtitles or Thumbnail, select one file, then save or process it. Other entries remain compressed. Results can be sent to compatible tools.
+- Discover published media tracks on readable pages, choose public files from Wikimedia Commons or the Internet Archive and select the quality of a compatible on-demand HLS playlist.
+- Save original direct links to disk in supporting browsers. Buffered downloads show progress, support cancellation and check for empty files, disguised errors and incomplete segments.
+- Export MP3 or WAV, take a video still, convert SRT and WebVTT, shift captions and pack a direct file into a ZIP. YouTube thumbnail requests fall back to smaller images when a larger one is missing.
+- Search the catalog, save favorites, share a tool link, switch themes and reopen the cached app offline. Browser storage holds preferences and recent result metadata. Save working files before closing the tab.
 
-## Comparing the requested screenshots
+## Reference review
 
-| Reference | Delivered behavior |
+The [Allinone.tools grayscale converter](https://allinone.tools/images/black-white-img) identifies HTML5 Canvas as the technology it uses to process images. Its [About page](https://allinone.tools/about) describes local processing. Its [privacy policy](https://allinone.tools/privacy) also discusses uploads for server processing. These pages do not establish the exact framework or processing path for every utility.
+
+The [published catalog](https://allinone.tools/tools) lists social utilities including YouTube thumbnails, tags and trending videos. The [thumbnail tool](https://allinone.tools/social-media/thumbnail-grabber) retrieves poster images. I found no general full-video downloader in the catalog. The [trending page](https://allinone.tools/social-media/youtube-trending-videos) displayed an empty result or quota message during review. Live provider behavior can change.
+
+DoneKwik uses HTML, CSS and JavaScript with Canvas, MediaRecorder, Web Audio, Fetch streams, Web Workers, WebAssembly, browser storage and a service worker. It ships browser libraries with the site. Local actions run on the device. Searches and source lookups contact providers directly. A remote host controls whether a browser can read its files under [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS). A watch page URL alone does not establish permission or provide readable media bytes. For your own YouTube uploads, [download from Studio](https://support.google.com/youtube/answer/56100?hl=en) and choose the exported file.
+
+## Scope and substitutions
+
+| Requested feature | Delivered behavior |
 |---|---|
-| MD5 and SHA decrypt cards | The corresponding digest tools compare an expected hash with a calculated value. They do not recover the original text. |
-| Gemini watermark remover | Image cleanup removes original metadata and can trim edges. Invisible SynthID removal is unavailable. |
-| Password-protected PDF | Unlock requires the current password. Test a copy before distributing the exported file. |
-| Credit card generator | Sandbox examples for interface testing only. |
+| Video links | Direct files, published tracks on accessible pages and compatible unencrypted on-demand HLS. Live, protected and login-only sources are unsupported. |
+| Social media lookups | Network and provider permissions apply. YouTube charts and tags support a user-supplied API key or saved data. |
+| MD5 and SHA decrypt | One-way digest generation and expected-value comparison. Hash reversal and password recovery are unavailable. |
+| Gemini watermark remover | Image cleanup strips original metadata and trims edges. Invisible SynthID removal is unavailable. |
+| Password-protected PDF | Opening a protected document requires its current password. |
+| Credit card generator | Sandbox examples for interface testing. |
 | Tweet and Instagram generators | Downloadable designs with a visible mockup label. |
-| Online social and media tools | Network availability, API quotas, access permissions and optional server configuration can affect results. |
-| Company footer | Guides, release highlights, help, terms, privacy, disclaimer, supported sites, a GitHub issues link and a link to Socialmania99. |
 
-## Verification scope
+## Verification
 
 | Report | Passed | Failed | Skipped |
 |---|---:|---:|---:|
-| [GitHub Pages build](tests/audit-static-report.md) | 177 | 0 | 3 |
-| [Local server build](tests/audit-report.md) | 258 | 0 | 5 |
-| [Expanded catalog and exports](tests/expanded-report.md) | 115 | 0 | 0 |
+| [Static site](tests/audit-static-report.md) | 176 | 0 | 3 |
+| [Catalog and exports](tests/expanded-report.md) | 115 | 0 | 0 |
+| [Browser downloads](tests/downloads-report.md) | 37 | 0 | 0 |
 
-The reports overlap. Browser checks covered every catalog entry at 390 and 1440 CSS pixels. The expanded suite decoded a HEIC sample, read a QR code containing Hindi text with an independent decoder, verified custom PDF exports and rejected incorrect PDF and AES passwords. A separate check opened the extracted static ZIP and tested theme switching, saved favorites, keyboard search, QR output, results and guide links.
+The 328 passing checks overlap across suites. Chromium opened every entry at 390 and 1440 CSS pixels. The browser checks included offline reload, processing a cached clip, HEIC decoding, independent QR scanning and password-protected PDF exports. The static suite skipped HEIC, which the expanded suite covered, AVIF encoding unavailable in the tested browser, and visual review of Devanagari letter shapes.
 
-The core suites skipped AVIF output on this Chromium build, visual confirmation of Devanagari glyphs and HEIC input. HEIC was covered separately in the expanded suite. The server suite also skipped live provider searches and actual yt-dlp downloads. Local fixtures, mocked CDN responses, saved metadata, a simulated webcam and a downloader test double were used where applicable. This release has not been tested on a live GitHub Pages deployment.
-
+The downloader suite compares original media byte for byte and inspects exports with ffprobe, Pillow and ZIP readers. It exercises a browser filesystem handle for disk writes and a simulated chooser. A separate manual Chrome check saved the bundled WebM from the preview. External services use simulated responses in the automated tests. The checks do not certify every provider, device, browser or live GitHub Pages deployment.

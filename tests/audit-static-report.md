@@ -2,7 +2,7 @@
 
 http://127.0.0.1:8182/docs/
 
-PASS 177  FAIL 0  SKIP 3
+PASS 176  FAIL 0  SKIP 3
 
 | Result | Check | Detail |
 |---|---|---|
@@ -157,11 +157,10 @@ PASS 177  FAIL 0  SKIP 3
 | PASS | Search (browser): Gutenberg book formats |  |
 | PASS | Search (browser): Internet Archive cards |  |
 | PASS | Search (browser): Internet Archive file list filters noise and encodes names |  |
-| PASS | Search: browser and server code give identical results for every source |  |
 | PASS | Search (browser): network failure is reported, not hidden |  |
-| PASS | Static: Downloader shows preview mode and how to connect a server |  |
-| PASS | Static: yt-dlp command is built for the chosen format |  |
-| PASS | Static: Download without a server explains what to do |  |
+| PASS | Browser downloader: link, local upload and sample controls available |  |
+| PASS | Browser downloader: no backend settings or commands |  |
+| PASS | Browser downloader: explicitly explains watch links |  |
 | PASS | Static: supported sites list |  |
 | PASS | Static: legal view |  |
 | PASS | Static: no failed requests for the app files (relative paths all resolve) |  |
@@ -185,4 +184,4 @@ PASS 177  FAIL 0  SKIP 3
 | PASS | PWA: app loads with no network |  |
 | PASS | PWA: converting works offline |  |
 | PASS | PWA: PDF merge works offline |  |
-| PASS | PWA: downloader falls back to preview mode offline |  |
+| PASS | Offline downloader can process cached sample |  |

@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""DoneKwik launch audit. Drives the real app in Chromium with real files and checks every output with independent tools
-(Pillow, ffprobe, openpyxl, odfpy, pypdf, zipfile, hashlib). Needs: node, python3, playwright (pip install playwright; playwright install chromium),
-numpy, Pillow, openpyxl, odfpy, python-docx, reportlab, pypdf, ffmpeg. Run `npm install && npm run vendor` first, then `python3 tests/audit.py`.
-The yt-dlp bridge is exercised with a stub (tests/stubs/yt-dlp); real yt-dlp and live search need internet and are not covered here."""
+"""Browser QA for the static DoneKwik build. Run with --static and the URL of the preview."""
 import os, sys, io, re, json, csv, gzip, wave, base64, hashlib, shutil, tempfile, zipfile, subprocess, threading, time, urllib.request, urllib.error, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, HERE)
-import http.server as hs
 import fixtures, numpy as np
 from PIL import Image
 from pypdf import PdfReader
@@ -19,40 +15,16 @@ def wait(pg, expr, timeout=60000):
 def ok(name, cond, detail=''):
     RES.append((name, 'PASS' if cond else 'FAIL', detail)); print('PASS' if cond else 'FAIL', name, ('- ' + str(detail)[:300]) if detail and not cond else '', flush=True)
 def skip(name, why): RES.append((name, 'SKIP', why)); print('SKIP', name, '-', why, flush=True)
-TMP = tempfile.mkdtemp(prefix='dkaudit_'); FIX = fixtures.make(os.path.join(TMP, 'fix')); LOG = os.path.join(TMP, 'stub.log')
+TMP = tempfile.mkdtemp(prefix='dkaudit_'); FIX = fixtures.make(os.path.join(TMP, 'fix'))
 def fx(n): return os.path.join(FIX, n)
 def rd(n): return open(fx(n), 'rb').read()
-# ---------- servers ----------
-def start(port, **env):
-    e = dict(os.environ, NODE_OPTIONS='--require ' + os.path.join(HERE, 'stubs', 'dnsmock.js'), PORT=str(port), PATH=os.path.join(HERE, 'stubs') + os.pathsep + os.environ['PATH'], STUB_LOG=LOG); e.update({k: str(v) for k, v in env.items()})
-    p = subprocess.Popen(['node', os.path.join(ROOT, 'server.js')], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT)
-    for _ in range(60):
-        try: urllib.request.urlopen(f'http://127.0.0.1:{port}/healthz', timeout=1); return p
-        except Exception: time.sleep(.2)
-    raise RuntimeError('server did not start')
 def http(url, headers=None, enc=False):
     r = urllib.request.Request(url, headers=headers or {})
     class NoRedir(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k): return None
     try:
         with urllib.request.build_opener(NoRedir).open(r, timeout=20) as x: return x.status, dict((k.lower(), v) for k, v in x.headers.items()), x.read()
-    except urllib.error.HTTPError as e: return e.code, dict((k.lower(), v) for k, v in e.headers.items()), e.read()
-BIG = os.urandom(2 * 1024 * 1024); SMALL = os.urandom(5000)
-class Origin(hs.BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
-    def do_GET(self):
-        path = self.path.split('?')[0]
-        if path == '/redir': self.send_response(302); self.send_header('Location', '/small.bin'); self.end_headers(); return
-        data = {'/small.bin': SMALL, '/big.bin': BIG, '/named': b'named content'}.get(path)
-        if data is None: self.send_response(404); self.end_headers(); return
-        st, body, h = 200, data, {}
-        m = re.match(r'bytes=(\d+)-(\d*)', self.headers.get('Range') or '')
-        if m: a = int(m[1]); b = int(m[2] or len(data) - 1); body = data[a:b + 1]; st = 206; h['Content-Range'] = f'bytes {a}-{b}/{len(data)}'
-        self.send_response(st)
-        for k, v in {'Content-Length': len(body), 'Accept-Ranges': 'bytes', 'Content-Type': 'application/octet-stream', **h}.items(): self.send_header(k, str(v))
-        if path == '/named': self.send_header('Content-Disposition', 'attachment; filename="report final.pdf"')
-        self.end_headers(); self.wfile.write(body)
-OP = 4190; osrv = hs.ThreadingHTTPServer(('127.0.0.1', OP), Origin); threading.Thread(target=osrv.serve_forever, daemon=True).start()
+    except urllib.error.HTTPError as e: return e.code, dict(e.headers),e.read()
 # ---------- helpers ----------
 def probe(b, ext):
     p = os.path.join(TMP, 'probe.' + ext); open(p, 'wb').write(b)
@@ -69,7 +41,7 @@ def csvrows(b): return list(csv.reader(io.StringIO(b.decode('utf-8'))))
 class App:
     def __init__(s, pw, url):
         s.br = pw.chromium.launch(executable_path=os.getenv('CHROME_PATH'),args=['--autoplay-policy=no-user-gesture-required']); s.ctx = s.br.new_context(viewport={'width': 1400, 'height': 900}, accept_downloads=True); s.pg = s.ctx.new_page(); s.errs = []
-        s.cons = []; s.bad = []; s.pg.on('pageerror', lambda e: s.errs.append(str(e))); s.pg.on('console', lambda m: s.cons.append(m.text) if m.type in ('error', 'warning') else None); s.pg.on('response', lambda r: s.bad.append((r.status, r.url)) if r.status >= 400 and '/api/' not in r.url and r.url.startswith(url.split('/', 3)[0] + '//' + url.split('/', 3)[2]) else None); s.pg.goto(url); wait(s.pg, 'typeof tools!=="undefined"&&typeof probe==="function"'); s.pg.wait_for_timeout(600)
+        s.cons = []; s.bad = []; s.pg.on('pageerror', lambda e: s.errs.append(str(e))); s.pg.on('console', lambda m: s.cons.append(m.text) if m.type in ('error', 'warning') else None); s.pg.on('response', lambda r: s.bad.append((r.status, r.url)) if r.status >= 400 and '/api/' not in r.url and r.url.startswith(url.split('/', 3)[0] + '//' + url.split('/', 3)[2]) else None); s.pg.goto(url); wait(s.pg, 'typeof tools!=="undefined"&&typeof showDl==="function"'); s.pg.wait_for_timeout(600)
     def tool(s, tid, files=(), opts=None, timeout=120000, text=None):
         pg = s.pg; sel = '#t-' + tid; pg.evaluate("id=>{openTool(id);const t=tools.find(x=>x.id===id);t.fl=[];t.all=[]}", tid)
         pg.evaluate("sel=>[...document.querySelectorAll(sel+' [name]')].forEach(e=>{if(e.tagName==='SELECT')[...e.options].forEach(o=>o.selected=o.defaultSelected);else e.value=e.defaultValue})", sel)
@@ -249,89 +221,6 @@ def t_text(A):
     for m, i, e in cases: st, got = T(m, i); ok(f'Text lab: {m}', got == e, repr(got)[:160])
     st, got = T('md', '# Hi\n\n- x'); ok('Text lab: Markdown to HTML', '<h1' in got and '<li>x</li>' in got, got)
     st, got = T('jp', '{bad json'); ok('Text lab: invalid JSON shows an error', fails(st), st)
-# ---------- server tests ----------
-import shlex, gzip as _gz
-def jget(url): s, h, b = http(url); return s, json.loads(b or b'{}')
-def t_server(UA, UB, UC):
-    s, h, b = http(UA + '/'); ok('Server: home page served with brand', s == 200 and b'DoneKwik' in b and 'text/html' in h['content-type'])
-    ok('Server: security headers (CSP, nosniff, frame deny, referrer)', "default-src 'self'" in h.get('content-security-policy', '') and h.get('x-content-type-options') == 'nosniff' and h.get('x-frame-options') == 'DENY' and h.get('referrer-policy') == 'no-referrer', h)
-    s2, h2, b2 = http(UA + '/', {'Accept-Encoding': 'gzip'}); ok('Server: gzip compression matches original', h2.get('content-encoding') == 'gzip' and _gz.decompress(b2) == b and len(b2) < len(b) * .6, (len(b2), len(b)))
-    s3, h3, _ = http(UA + '/', {'If-None-Match': h['etag']}); ok('Server: ETag gives 304', s3 == 304)
-    s, h, b = http(UA + '/manifest.webmanifest'); m = json.loads(b); ok('Server: web app manifest', m['name'] == 'DoneKwik' and len(m['icons']) == 3 and 'manifest' in h['content-type'], h)
-    s, h, b = http(UA + '/sw.js'); ok('Server: service worker with scope header', s == 200 and h.get('service-worker-allowed') == '/' and 'javascript' in h['content-type'])
-    for p in ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']:
-        s, h, b = http(UA + '/assets/' + p); ok(f'Server: asset {p}', s == 200 and b[:4] == b'\x89PNG')
-    s, h, b = http(UA + '/vendor/jszip.min.js'); ok('Server: vendored library served as JavaScript', s == 200 and 'javascript' in h['content-type'] and b'JSZip' in b)
-    s, h, b = http(UA + '/vendor/pdf.min.mjs'); ok('Server: vendored ES module served as JavaScript', s == 200 and 'javascript' in h['content-type'])
-    for p in ['/vendor/nope.js', '/vendor/../server.js', '/assets/..%2fserver.js', '/nothing', '/vendor/jszip.min.js%00.png']: ok(f'Server: {p} is not exposed', http(UA + p)[0] == 404, http(UA + p)[0])
-    ok('Server: server source is not downloadable', b'createServer' not in http(UA + '/server.js')[2] and b'createServer' not in http(UA + '/ytdl.js')[2])
-    s, h, b = http(UA + '/healthz'); ok('Server: health check', b == b'ok')
-    s, h, b = http(UA + '/terms'); ok('Server: terms page shows the takedown contact', b'audit@example.com' in b)
-    s, h, b = http(UA + '/robots.txt'); ok('Server: robots.txt blocks /api/', b'Disallow: /api/' in b)
-    try: urllib.request.urlopen(urllib.request.Request(UA + '/api/config', method='POST', data=b'x')); code = 200
-    except urllib.error.HTTPError as e: code = e.code
-    ok('Server: POST is rejected (405)', code == 405, code)
-    s, j = jget(UA + '/api/config'); ok('Server: config reports platforms off by default', s == 200 and j['platforms'] is False)
-    s, h, b = http(UA + '/', {'Origin': 'https://evil.example'}); ok('Server: CORS not granted to unknown origins', 'access-control-allow-origin' not in h)
-    s, h, b = http(UB + '/api/config', {'Origin': 'http://localhost:4101'}); ok('Server: CORS granted to the configured origin', h.get('access-control-allow-origin') == 'http://localhost:4101' and h.get('access-control-allow-private-network') == 'true', h)
-    # direct-file proxy
-    u = lambda p: f'{UA}/api/dl?ok=1&url=' + urllib.parse.quote(f'http://127.0.0.1:{OP}{p}', safe='')
-    s, h, b = http(f'{UA}/api/dl?url=' + urllib.parse.quote(f'http://127.0.0.1:{OP}/small.bin', safe='')); ok('Proxy: refuses without the rights confirmation', s == 400)
-    s, h, b = http(u('/small.bin')); ok('Proxy: full file is byte-identical with attachment headers', s == 200 and b == SMALL and 'attachment' in h['content-disposition'] and 'small.bin' in h['content-disposition'] and h['x-content-type-options'] == 'nosniff', (s, len(b)))
-    s, h, b = http(u('/small.bin'), {'Range': 'bytes=100-199'}); ok('Proxy: Range request returns 206 with exact bytes', s == 206 and b == SMALL[100:200] and h['content-range'] == 'bytes 100-199/5000', (s, h.get('content-range')))
-    s, h, b = http(u('/named')); ok('Proxy: filename taken from Content-Disposition', 'report final.pdf' in h['content-disposition'] and b == b'named content', h['content-disposition'])
-    s, h, b = http(u('/redir')); ok('Proxy: follows redirects', s == 200 and b == SMALL)
-    s, h, b = http(u('/missing')); ok('Proxy: passes through origin 404', s == 404)
-    for name, url in [('YouTube', 'https://www.youtube.com/watch?v=x'), ('Netflix', 'https://www.netflix.com/title/1'), ('file scheme', 'file:///etc/passwd'), ('ftp scheme', 'ftp://example.org/x')]:
-        s, h, b = http(f'{UA}/api/dl?ok=1&url=' + urllib.parse.quote(url, safe='')); ok(f'Proxy: blocks {name}', s == 400, (s, b[:80]))
-    for name, url in [('loopback', f'http://127.0.0.1:{OP}/small.bin'), ('localhost', f'http://localhost:{OP}/small.bin'), ('IPv6 loopback', f'http://[::1]:{OP}/'), ('cloud metadata', 'http://169.254.169.254/latest/meta-data'), ('10.x network', 'http://10.0.0.1/'), ('192.168.x network', 'http://192.168.1.1/'), ('decimal-encoded 127.0.0.1', f'http://2130706433:{OP}/small.bin')]:
-        s, h, b = http(f'{UB}/api/dl?ok=1&url=' + urllib.parse.quote(url, safe='')); ok(f'Proxy SSRF: blocks {name}', s == 400 and b'Blocked' in b or s == 400, (s, b[:80]))
-    s, h, b = http(f'{UC}/api/dl?ok=1&url=' + urllib.parse.quote(f'http://127.0.0.1:{OP}/big.bin', safe='')); ok('Proxy: enforces the size limit (413)', s == 413, (s, len(b)))
-    codes = [http(f'{UB}/api/dl?ok=1&url=http%3A%2F%2Fx.invalid%2F')[0] for _ in range(32)]; ok('Proxy: rate limit kicks in (429)', 429 in codes, codes[-3:])
-    # downloader bridge (stub)
-    s, j = jget(UA + '/api/ytdl/info?url=' + urllib.parse.quote('https://archive.org/details/x', safe='')); ok('Downloader: info returns title and heights', j.get('title') == 'Stub Video' and j.get('heights') == [1080, 720, 360] and j.get('subs') == ['en', 'hi'], j)
-    for name, url, frag in [('DRM site', 'https://www.netflix.com/title/1', 'Protected'), ('platform site (off)', 'https://www.youtube.com/watch?v=x', 'switched off'), ('bad link', 'notaurl', 'full link'), ('option-like link', '-o /tmp/x', 'full link'),
-                            ('live stream', 'https://example.org/live', 'Live'), ('very long video', 'https://example.org/long', 'longer than'), ('extractor failure', 'https://example.org/fail', 'Unsupported URL'), ('file scheme', 'file:///etc/passwd', 'http')]:
-        s, j = jget(UA + '/api/ytdl/info?url=' + urllib.parse.quote(url, safe='')); ok(f'Downloader: refuses {name}', 'error' in j and frag.lower() in j['error'].lower(), j)
-    s, j = jget(UB + '/api/ytdl/info?url=' + urllib.parse.quote('https://www.youtube.com/watch?v=x', safe='')); ok('Downloader: platform sites work when the operator enables them', j.get('title') == 'Stub Video', j)
-    s, j = jget(UB + '/api/ytdl/info?url=' + urllib.parse.quote('http://127.0.0.1/x', safe='')); ok('Downloader: private addresses blocked', 'Blocked' in j.get('error', ''), j)
-def job(base, **p):
-    q = urllib.parse.urlencode(p); s, j = jget(f'{base}/api/ytdl/start?{q}')
-    if 'error' in j: return j, None, None
-    for _ in range(60):
-        s, st = jget(f"{base}/api/ytdl/status?id={j['id']}")
-        if st['state'] != 'run': break
-        time.sleep(.2)
-    fs, fh, fb = http(f"{base}/api/ytdl/file?id={j['id']}") if st['state'] == 'done' else (0, {}, b'')
-    return st, (fs, fh, fb), j['id']
-def lastargs(): return json.loads(open(LOG).read().strip().split('\n')[-1])
-def val(a, f): return a[a.index(f) + 1] if f in a else None
-def t_ytdl(UA):
-    U = 'https://archive.org/details/x'
-    st, f, jid = job(UA, url=U, k='video', fmt='mp4', q='0', codec='auto', fps='0', aud='1'); a = lastargs()
-    ok('Downloader: job completes with progress 100 and the right file', st['state'] == 'done' and st['pct'] == 100 and f[0] == 200 and f[2] == b'STUBDATA' * 250 and 'Stub_Video.mp4' in f[1]['content-disposition'], (st, f and f[1]))
-    ok('Downloader: arguments end with -- and the URL, no shell involved', a[-2:] == ['--', U] and '--no-playlist' in a and val(a, '-f') == 'bv*+ba/b' and val(a, '--merge-output-format') == 'mp4', a)
-    ok('Downloader: finished file is single use', http(f'{UA}/api/ytdl/file?id={jid}')[0] == 404)
-    time.sleep(.3); left = [d for d in os.listdir(os.path.join(TMP, 'srvtmp')) if d.startswith('donekwik-')]; ok('Downloader: temporary files are deleted after delivery', not left, left)
-    cases = [
-     (dict(k='video', fmt='mkv', q='1080', codec='h264', fps='30', aud='1'), {'-f': 'bv*[height<=1080]+ba/b[height<=1080]', '-S': 'vcodec:h264,fps:30', '--merge-output-format': 'mkv'}),
-     (dict(k='video', fmt='webm', q='2160', codec='av1', fps='0', aud='0'), {'-f': 'bv*[height<=2160]', '-S': 'vcodec:av1', '--merge-output-format': 'webm'}),
-     (dict(k='video', fmt='mov', q='720'), {'--recode-video': 'mov'}), (dict(k='video', fmt='avi'), {'--recode-video': 'avi'}), (dict(k='video', fmt='gif'), {'--recode-video': 'gif'}), (dict(k='video', fmt='flv'), {'--recode-video': 'flv'}),
-     (dict(k='video', fmt='mp4;rm -rf /', q='99999', codec='evil'), {'--merge-output-format': 'mp4', '-f': 'bv*+ba/b'}),
-     (dict(k='video', fmt='mp4', start='0:30', end='90'), {'--download-sections': '*0:30-90'}), (dict(k='video', fmt='mp4', start='a;b', end='1:00'), {'--download-sections': '*0-1:00'}),
-     (dict(k='audio', fmt='mp3', br='0', meta='1'), {'--audio-format': 'mp3', '--audio-quality': '0', '--embed-metadata': None}), (dict(k='audio', fmt='flac', br='192'), {'--audio-format': 'flac', '--audio-quality': '192K'}),
-     (dict(k='audio', fmt='wav', meta='1'), {'--audio-format': 'wav'}), (dict(k='audio', fmt='opus', br='64'), {'--audio-format': 'opus', '--audio-quality': '64K'}),
-     (dict(k='subs', lang='en,hi', sfmt='vtt'), {'--sub-langs': 'en,hi', '--convert-subs': 'vtt'}), (dict(k='subs', lang='x;rm', sfmt='ass'), {'--sub-langs': 'en', '--convert-subs': 'ass'}),
-     (dict(k='thumb', tfmt='webp'), {'--convert-thumbnails': 'webp'}), (dict(k='thumb', tfmt='bad'), {'--convert-thumbnails': 'jpg'})]
-    for p, exp in cases:
-        st, f, _ = job(UA, url=U, **p); a = lastargs(); good = st.get('state') == 'done'
-        for k, v in exp.items():
-            if v is None: good = good and k in a
-            else: good = good and val(a, k) == v
-        if p.get('k') == 'audio' and p.get('fmt') == 'wav': good = good and '--embed-thumbnail' not in a
-        ok(f'Downloader args: {json.dumps(p)}', good, a if not good else '')
-    codes = [jget(f'{UA}/api/ytdl/start?url=' + urllib.parse.quote(U, safe='') + '&k=thumb')[1].get('error', '') for _ in range(25)]; ok('Downloader: start rate limit (429-style message)', any('Too many' in c for c in codes), codes[-2:])
-    st, f, _ = job(UA, url='https://example.org/fail', k='video'); ok('Downloader: extractor failure reported in status', st.get('state') == 'err' or 'error' in st, st)
 # ---------- static (GitHub Pages) tests ----------
 SF = json.load(open(os.path.join(HERE, 'search_fixtures.json'))); PX = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
 def fixture_for(u):
@@ -357,18 +246,14 @@ def t_search_static(A):
     c = go('archive'); ok('Search (browser): Internet Archive cards', c[0]['t'] == 'Cat Films' and c[0]['s'] == ['by Dan, Eve', 'License: CC by/4.0'] and c[1]['s'][1] == 'License: CC zero/1.0', c)
     pg.click('#ores .tc:first-child button'); wait(pg, "document.querySelectorAll('#ores .tc:first-child a.btn').length>0", 15000)
     fl = pg.evaluate("[...document.querySelectorAll('#ores .tc:first-child a.btn')].map(a=>[a.textContent,a.href])"); ok('Search (browser): Internet Archive file list filters noise and encodes names', fl == [['⬇ cat.mp4 (5.0 MB)', 'https://archive.org/download/cat-films/cat.mp4'], ['⬇ cat.ogv (1 KB)', 'https://archive.org/download/cat-films/cat.ogv'], ['⬇ sub dir/notes.pdf (2 KB)', 'https://archive.org/download/cat-films/sub%20dir/notes.pdf']], fl)
-    # the browser mapping must equal the server mapping for the same upstream data
-    node = "const F=require(process.argv[1]);global.fetch=async u=>{u=String(u);const k=u.includes('v1/images')?'openverse-images':u.includes('v1/audio')?'openverse-audio':u.includes('commons.wikimedia')?'commons':u.includes('advancedsearch')?'archive':'gutenberg';return{ok:true,status:200,json:async()=>F[k]}};const {sources}=require(process.argv[2]);(async()=>{const o={};for(const k of Object.keys(sources))o[k]=await sources[k](encodeURIComponent('cat'));console.log(JSON.stringify(o))})()"
-    srv = json.loads(subprocess.run(['node', '-e', node, os.path.join(HERE, 'search_fixtures.json'), os.path.join(ROOT, 'server.js')], capture_output=True, text=True).stdout or '{}')
-    cli = pg.evaluate("(async()=>{const o={};for(const k of Object.keys(CSRC))o[k]=await CSRC[k](encodeURIComponent('cat'));return JSON.parse(JSON.stringify(o))})()")
-    ok('Search: browser and server code give identical results for every source', srv == cli and len(srv) == 5, [k for k in srv if srv.get(k) != cli.get(k)])
     pg.unroute(re.compile(r'https://(api\.openverse\.org|commons\.wikimedia\.org|archive\.org|gutendex\.com)/.*')); pg.route(re.compile(r'https://api\.openverse\.org/.*'), lambda rt: rt.abort())
-    pg.select_option('#os', 'openverse-images'); pg.fill('#oq', 'dog'); pg.click('#osb'); wait(pg, "document.querySelector('#ost').textContent.startsWith('⚠')", 15000); ok('Search (browser): network failure is reported, not hidden', 'could not reach' in pg.inner_text('#ost'), pg.inner_text('#ost'))
+    pg.select_option('#os', 'openverse-images'); pg.fill('#oq', 'dog'); pg.click('#osb'); wait(pg, "document.querySelector('#ost').textContent.includes('could not reach')", 15000); ok('Search (browser): network failure is reported, not hidden', 'could not reach' in pg.inner_text('#ost'), pg.inner_text('#ost'))
 def t_static_ui(A, base):
     pg = A.pg; pg.evaluate("showDl('video')"); pg.wait_for_timeout(500)
-    ok('Static: Downloader shows preview mode and how to connect a server', 'Preview mode' in pg.inner_text('#srvbox .srvh') and pg.evaluate("!!document.querySelector('#srvu')"), pg.inner_text('#srvbox .srvh'))
-    pg.fill('#du', 'https://archive.org/details/x'); ok('Static: yt-dlp command is built for the chosen format', pg.inner_text('#dcmd') == 'yt-dlp --no-playlist -f "bv*+ba/b" --merge-output-format mp4 "https://archive.org/details/x"', pg.inner_text('#dcmd'))
-    pg.check('#dok'); pg.click('#dgo'); pg.wait_for_timeout(300); ok('Static: Download without a server explains what to do', 'Not connected' in pg.inner_text('#dst'), pg.inner_text('#dst'))
+    ok('Browser downloader: link, local upload and sample controls available',pg.is_visible('#du') and pg.is_visible('#ldrop') and pg.is_visible('#demo'))
+    ok('Browser downloader: no backend settings or commands',pg.locator('#srvbox,#dcmd,#srvc').count()==0)
+    pg.fill('#du','https://www.youtube.com/watch?v=abcdefghijk')
+    ok('Browser downloader: explicitly explains watch links', 'YouTube Studio' in pg.inner_text('#dsite'))
     pg.evaluate("showView('sites','Supported sites')"); ok('Static: supported sites list', int(pg.inner_text('#sn')) >= 150)
     pg.evaluate("showView('legal','Help and legal')"); ok('Static: legal view', 'takedown' in pg.inner_text('#legal').lower())
     bad = [b for b in A.bad]; ok('Static: no failed requests for the app files (relative paths all resolve)', not bad, bad[:5])
@@ -377,9 +262,6 @@ def t_static_ui(A, base):
     for p in ['terms.html', '404.html', 'robots.txt', 'manifest.webmanifest', 'sw.js', 'assets/icon-512.png', 'vendor/jszip.min.js']:
         s, h, b = http(urllib.parse.urljoin(STATIC_URL, p)); ok(f'Static: {p} is served', s == 200 and len(b) > 20, s)
 # ---------- interface tests ----------
-def setopt(pg, n, v): pg.evaluate("([n,v])=>{const e=document.querySelector('#dopt [name='+n+']');if(!e)throw new Error('no option '+n);e.value=v;e.dispatchEvent(new Event('input'))}", [n, str(v)])
-FLAGS = ['-f', '-S', '--merge-output-format', '--recode-video', '--audio-format', '--audio-quality', '--sub-langs', '--convert-subs', '--convert-thumbnails', '--download-sections']
-PRES = ['--embed-metadata', '--embed-thumbnail', '--force-keyframes-at-cuts', '--skip-download', '--write-subs', '--write-thumbnail', '-x', '--no-playlist']
 def t_ui_common(A):
     pg = A.pg
     ok('UI: page title carries the brand', 'DoneKwik' in pg.title(), pg.title())
@@ -402,43 +284,6 @@ def t_ui_common(A):
     pg.click('#hgrid .tc:first-child'); ok('UI: selecting a result shows details with Save and Send to', pg.evaluate("!!document.querySelector('#det button[title=Save]')&&document.querySelectorAll('#det .sendto button').length>0"))
     pg.click('#det .sendto button:first-child'); ok('UI: Send to opens the next tool with the file loaded', pg.evaluate("cur&&cur.fl.length===1&&cur.fl[0].name.endsWith('.png')"))
 
-def t_ui_server(A):
-    pg = A.pg
-    pg.evaluate("showDl('video')"); pg.wait_for_timeout(500); t = pg.inner_text('#srvbox .srvh'); ok('Downloader UI: shows server connected', 'Server connected' in t and 'platform sites off' in t, t)
-    for url, frag in [('https://www.youtube.com/watch?v=x', 'Platform'), ('https://archive.org/details/x', 'Open license'), ('https://www.netflix.com/title/1', 'Protected'), ('https://www.bbc.co.uk/news', 'Public site'), ('https://example.org/x', 'Not in the list'), ('https://music.youtube.com/x', 'Platform')]:
-        pg.fill('#du', url); ok(f'Downloader UI: detects {url.split("/")[2]}', frag in pg.inner_text('#dsite'), pg.inner_text('#dsite'))
-    U = 'https://archive.org/details/x'
-    sets = [('video', {'fmt': 'mkv', 'q': '1080', 'codec': 'h264', 'fps': '30', 'aud': '1', 'start': '0:30', 'end': '90'}), ('video', {'fmt': 'webm', 'q': '2160', 'codec': 'av1', 'aud': '0'}), ('video', {'fmt': 'mov', 'q': '720'}), ('audio', {'fmt': 'flac', 'br': '192', 'meta': '1'}), ('audio', {'fmt': 'mp3', 'br': '0', 'meta': '1', 'start': '10', 'end': '20'}), ('subs', {'lang': 'hi,mr', 'sfmt': 'vtt'}), ('thumb', {'tfmt': 'png'})]
-    for k, o in sets:
-        pg.evaluate("([k,u])=>{showDl(k);document.querySelector('#du').value=u}", [k, U]); [setopt(pg, a, b) for a, b in o.items()]; pg.evaluate("dsync()")
-        cmd = shlex.split(pg.inner_text('#dcmd')); pg.check('#dok')
-        with pg.expect_download(timeout=30000) as d: pg.click('#dgo')
-        data = open(d.value.path(), 'rb').read(); a = lastargs()
-        same = all(val(cmd, f) == val(a, f) for f in FLAGS) and all((p in cmd) == (p in a) for p in PRES if p != '--no-playlist')
-        ok(f'Downloader UI: {k} {json.dumps(o)} - command preview matches what the server runs, download arrives', same and data == b'STUBDATA' * 250, (cmd, a))
-    pg.evaluate("showDl('video')"); pg.fill('#du', 'https://www.netflix.com/title/1'); pg.check('#dok'); pg.click('#dgo'); pg.wait_for_timeout(300); ok('Downloader UI: protected site message', 'protected' in pg.inner_text('#dst').lower(), pg.inner_text('#dst'))
-    pg.fill('#du', 'https://www.youtube.com/watch?v=x'); pg.click('#dgo'); wait(pg, "document.querySelector('#dst').textContent.includes('switched off')", timeout=15000); ok('Downloader UI: platform site refused when the server has platforms off', True)
-    pg.fill('#du', U); pg.uncheck('#dok'); pg.click('#dgo'); ok('Downloader UI: needs the rights confirmation', 'tick' in pg.inner_text('#dst').lower(), pg.inner_text('#dst'))
-    pg.check('#dok'); pg.click('#df'); wait(pg, "document.querySelector('#dinfo').textContent.includes('Stub Video')", timeout=15000); ok('Downloader UI: Fetch info shows title and quality', 'up to 1080p' in pg.inner_text('#dinfo'), pg.inner_text('#dinfo'))
-    pg.evaluate("showDl('file')"); pg.fill('#du', f'http://127.0.0.1:{OP}/named'); pg.check('#dok')
-    with pg.expect_download(timeout=20000) as d: pg.click('#dgo')
-    ok('Downloader UI: direct file download keeps the server filename', d.value.suggested_filename == 'report final.pdf' and open(d.value.path(), 'rb').read() == b'named content', d.value.suggested_filename)
-    pg.evaluate("showDl('open')"); pg.fill('#oq', 'cat'); pg.click('#osb'); wait(pg, "document.querySelector('#ost').textContent.length>0&&document.querySelector('#ost').textContent!=='Searching…'", timeout=30000)
-    ok('Downloader UI: open-license search fails gracefully without internet', pg.inner_text('#ost').startswith('⚠') or 'Credit' in pg.inner_text('#ost'), pg.inner_text('#ost'))
-    skip('Downloader: live open-license search results', 'needs internet access to Openverse, Wikimedia, Internet Archive and Gutenberg')
-    skip('Downloader: real yt-dlp downloads', 'needs internet and the real yt-dlp binary; the bridge was verified against a stub and the flags against the documented yt-dlp options')
-    # connection panel
-    pg.evaluate("showDl('video')"); pg.click('#srvt'); pg.fill('#srvu', 'http://localhost:1'); pg.click('#srvc'); wait(pg, "document.querySelector('#srvm')&&document.querySelector('#srvm').textContent.includes('Could not reach')", timeout=15000)
-    ok('Server panel: unreachable address reports clearly and switches to preview mode', 'Preview mode' in pg.inner_text('#srvbox .srvh'), pg.inner_text('#srvbox .srvh'))
-    pg.fill('#srvu', 'ftp://x'); pg.click('#srvc'); ok('Server panel: rejects non-http addresses', 'Enter an address' in pg.inner_text('#srvm'))
-    pg.fill('#srvu', ''); pg.click('#srvc'); wait(pg, "document.querySelector('#srvbox .srvh').textContent.includes('Server connected')", timeout=15000); ok('Server panel: blank address reconnects to this site', True)
-    pg.evaluate("showDl('video');API='';dtab('video')")
-    pg.evaluate("showView('sites','Supported sites')"); cnt = pg.inner_text('#sn'); pg.fill('#sq', 'youtube'); b = pg.evaluate("document.querySelectorAll('#sl button').length")
-    ok('Sites view: lists the registry and filters', int(cnt) >= 150 and b == 1, (cnt, b))
-    pg.evaluate("showView('legal','Help and legal')"); ok('Legal view renders', 'takedown' in pg.inner_text('#legal').lower())
-    pg.evaluate("showView('hv','History')"); ok('History view lists entries', pg.evaluate("document.querySelectorAll('#hist .hr').length") > 0)
-    errs = [e for e in A.errs]; ok('UI: no uncaught JavaScript errors during the whole session', not errs, errs[:3])
-def t_ui(A): t_ui_common(A); t_ui_server(A)
 def t_mobile(pw, url):
     br = pw.chromium.launch(executable_path=os.getenv('CHROME_PATH')); ctx = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); pg = ctx.new_page(); pg.goto(url); wait(pg, 'typeof tools!=="undefined"'); pg.wait_for_timeout(500)
     for name, js in [('dashboard', "showHome('All')"), ('downloader', "showDl('video')"), ('image tool', "openTool('image')"), ('PDF tool', "openTool('pdf')"), ('text lab', "openTool('text')"), ('sites', "showView('sites','Supported sites')"), ('results', "showHome('res')")]:
@@ -453,40 +298,9 @@ def t_pwa(pw, url):
     A.ctx.set_offline(True); pg.reload(); wait(pg, 'typeof tools!=="undefined"', timeout=15000); ok('PWA: app loads with no network', True)
     st, o = A.tool('image', ['photo.png'], {'fmt': 'image/webp'}); ok('PWA: converting works offline', len(o) == 1 and one(o)[:4] == b'RIFF', st)
     st, o = A.tool('pdf', ['a.pdf', 'b.pdf'], {'mode': 'merge'}); ok('PWA: PDF merge works offline', len(pdf(one(o)).pages) == 5, st)
-    pg.evaluate("showDl('video')"); pg.wait_for_timeout(1200); ok('PWA: downloader falls back to preview mode offline', 'Preview mode' in pg.inner_text('#srvbox .srvh'), pg.inner_text('#srvbox .srvh'))
+    pg.evaluate("showDl('video')"); pg.click('#demo'); pg.check('#dok'); pg.click('#dgo'); wait(pg, "!document.querySelector('#dgo').disabled",timeout=5000)
+    ok('Offline downloader can process cached sample', 'Ready' in pg.inner_text('#dst'), pg.inner_text('#dst'))
     A.close()
-def main():
-    subprocess.run(['node', os.path.join(ROOT, 'scripts', 'vendor.js')], cwd=ROOT, capture_output=True)
-    os.makedirs(os.path.join(TMP, 'srvtmp'), exist_ok=True); tmpenv = dict(TMPDIR=os.path.join(TMP, 'srvtmp'))
-    ps = [start(4101, ALLOW_PRIVATE=1, CONTACT='audit@example.com', **tmpenv), start(4102, ALLOW_PLATFORMS=1, CORS_ORIGIN='http://localhost:4101', **tmpenv), start(4103, ALLOW_PRIVATE=1, MAX_MB=1, **tmpenv), start(4104, ALLOW_PRIVATE=1, **tmpenv)]
-    UA, UB, UC, UD = 'http://localhost:4101', 'http://localhost:4102', 'http://localhost:4103', 'http://localhost:4104'
-    from playwright.sync_api import sync_playwright
-    try:
-        with sync_playwright() as pw:
-            A = App(pw, UA + '/')
-            for fn in [t_images, t_audio, t_video, t_sheets, t_docs, t_subs, t_imgedit, t_pdf, t_files, t_text]:
-                t0 = time.time()
-                try: fn(A)
-                except Exception as e: ok(fn.__name__ + ' ran to the end', False, repr(e))
-                print(f'  .. {fn.__name__} {time.time() - t0:.1f}s', flush=True)
-            for fn, args in [(t_server, (UA, UB, UC)), (t_ytdl, (UD,))]:
-                try: fn(*args)
-                except Exception as e: ok(fn.__name__ + ' ran to the end', False, repr(e))
-            try: t_ui(A)
-            except Exception as e: ok('t_ui ran to the end', False, repr(e))
-            A.close()
-            for fn in [t_mobile, t_pwa]:
-                try: fn(pw, UA + '/')
-                except Exception as e: ok(fn.__name__ + ' ran to the end', False, repr(e))
-    finally:
-        for p in ps: p.terminate()
-        osrv.shutdown()
-    n = {k: sum(1 for r in RES if r[1] == k) for k in ['PASS', 'FAIL', 'SKIP']}
-    with open(os.path.join(HERE, 'audit-report.md'), 'w') as f:
-        f.write(f"# DoneKwik v1.0.0 audit report\n\nPASS {n['PASS']}  FAIL {n['FAIL']}  SKIP {n['SKIP']}\n\n| Result | Check | Detail |\n|---|---|---|\n")
-        for a, b, c in RES: f.write(f"| {b} | {a} | {str(c)[:160].replace('|', '/') if b != 'PASS' else ''} |\n")
-    print('\nSUMMARY', n); return 1 if n['FAIL'] else 0
-STATIC_URL = ''
 def main_static(url):
     global STATIC_URL; STATIC_URL = url; from playwright.sync_api import sync_playwright
     try:
@@ -502,10 +316,10 @@ def main_static(url):
             for fn in [t_mobile, t_pwa]:
                 try: fn(pw, url)
                 except Exception as e: ok(fn.__name__ + ' ran to the end', False, repr(e))
-    finally: osrv.shutdown()
+    finally: shutil.rmtree(TMP,ignore_errors=True)
     n = {k: sum(1 for r in RES if r[1] == k) for k in ['PASS', 'FAIL', 'SKIP']}
     with open(os.path.join(HERE, 'audit-static-report.md'), 'w') as f:
         f.write(f"# DoneKwik v1.0.0 static site audit\n\n{url}\n\nPASS {n['PASS']}  FAIL {n['FAIL']}  SKIP {n['SKIP']}\n\n| Result | Check | Detail |\n|---|---|---|\n")
         for a, b, c in RES: f.write(f"| {b} | {a} | {str(c)[:160].replace('|', '/') if b != 'PASS' else ''} |\n")
     print('\nSUMMARY', n); return 1 if n['FAIL'] else 0
-if __name__ == '__main__': sys.exit(main_static(sys.argv[sys.argv.index('--static') + 1]) if '--static' in sys.argv else main())
+if __name__ == '__main__': sys.exit(main_static(sys.argv[sys.argv.index('--static') + 1] if '--static' in sys.argv else 'http://127.0.0.1:8080/'))

@@ -21,5 +21,5 @@ The website includes local copies of the following browser components. See [the 
 
 The browser bundles in `vendor` and `assets` are served as separate, replaceable files. Rebuild the site after replacing a component. Source projects for the other core libraries include [JSZip](https://github.com/Stuk/jszip), [pdf-lib](https://github.com/Hopding/pdf-lib), [marked](https://github.com/markedjs/marked), [PDF.js](https://github.com/mozilla/pdf.js), [CryptoJS](https://github.com/brix/crypto-js) and [JS Beautifier](https://github.com/beautifier/js-beautify).
 
-The optional server uses separately installed yt-dlp and FFmpeg. The shell script under tests/stubs is a test double. The browser test runner, jsQR scan dependency and external HEIC test sample are separate development inputs.
+The sample video and caption file are original DoneKwik fixtures. The clip contains a synthetic test tone. FFmpeg and ffprobe are used in development for generating and inspecting test media. The browser application requires neither. Playwright, jsQR and the HEIC test image are separate development inputs.
 

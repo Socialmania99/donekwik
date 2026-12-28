@@ -25,12 +25,12 @@ const overrides = {
   zip: ['Files', 'FileArchive', 'Archive manager', 'Create, compress or unpack ZIP and GZ files.'],
   hash: ['Encryption', 'ShieldCheck', 'Checksums', 'Check file integrity using SHA digests.'],
   text: ['Text', 'Type', 'Text lab', 'Transform CSV, JSON, Markdown and more.'],
-  'download-video': ['Media', 'Download', 'Video downloader', 'Choose a format and quality for a video link.'],
-  'download-audio': ['Media', 'Headphones', 'Audio extractor', 'Extract sound with a connected server.'],
-  'download-subs': ['Media', 'Captions', 'Download subtitles', 'Get captions with a connected server.'],
-  'download-thumb': ['Media', 'ImageDown', 'Download thumbnails', 'Get video artwork through your server.'],
+  'download-video': ['Media', 'Download', 'Video downloader', 'Save direct videos, HLS streams or edited clips.'],
+  'download-audio': ['Media', 'Headphones', 'Audio extractor', 'Save MP3 or WAV from a video or audio link.'],
+  'download-subs': ['Media', 'Captions', 'Download subtitles', 'Save SRT, VTT or plain text captions.'],
+  'download-thumb': ['Media', 'ImageDown', 'Download thumbnails', 'Save a frame or YouTube poster.'],
   'download-open': ['Media', 'Globe', 'Open-license search', 'Find images, recordings and books to reuse.'],
-  'download-file': ['Files', 'CloudDownload', 'Direct file downloader', 'Save public files through your server.']
+  'download-file': ['Files', 'CloudDownload', 'Direct file downloader', 'Save files directly or pack them into a ZIP.']
 };
 const featured = ['image', 'merge', 'download-video', 'qr', 'compress', 'audio', 'split', 'count', 'imgedit', 'video', 'jpg-pdf',
   'password', 'thumb', 'sheet', 'json-pretty', 'crop'
@@ -234,13 +234,13 @@ const infoPages = {
     'DoneKwik v1.0.0 is a collection of browser tools by Socialmania99. Convert a file, edit it, then select a result to send it to another tool. Most tools run locally.'
   ],
   privacy: ['Privacy',
-    'Converters and editors run in this tab. Settings, favorites, a configured server URL and up to 12 result filenames with sizes, tool names and times stay in local storage. Clear recent files on the History page. Reloading releases working files.',
-    'Online search, thumbnail, sticker and YouTube requests contact the respective providers. Your connected server receives download URLs. Camera access is optional. Hosting providers may keep request logs.'
+    'Converters and editors run in this tab. Settings, favorites, and up to 12 result filenames with sizes, tool names and times stay in local storage. Clear recent files on the History page. Reloading releases working files.',
+    'Online search, thumbnail, sticker and YouTube requests contact the respective providers. Direct links are fetched from their original hosts. Camera access is optional. Hosting providers may keep request logs.'
   ],
   faq: ['Frequently asked questions',
     'Can I work offline? • Once the site finishes caching, local tools work offline. Online services still require a connection.',
     'Where are my results? • Open Results in this tab. Download files before refreshing. History stores recent filenames only.',
-    'How do I save a video? • Configure the Video downloader and copy the command or connect the optional server. Use only content you have permission to download.',
+    'How do I save a video? • Open Video downloader. Paste an accessible video link or choose a file, select an output, then choose Get video or Convert video and Save. Some platforms only allow their own download controls. Use only content you have permission to download.',
     'Can I process a batch? • Choose Add files. Reorder files with the arrows, run a compatible tool, then save selected outputs together as a ZIP.'
   ],
   news: ['What’s new',
@@ -259,7 +259,7 @@ function route() {
   if (c) c.go();
   else if (['fav', 'res'].includes(k)) showHome(k);
   else if (['sites', 'legal', 'hv'].includes(k)) showView(k, {
-    sites: 'Supported sites',
+    sites: 'Source guide',
     legal: 'Terms and takedown',
     hv: 'History'
   } [k]);
@@ -383,7 +383,7 @@ for (let [name, ids] of [
         news: 'What’s new',
         blog: 'Blog & guides',
         faq: 'FAQ',
-        sites: 'Supported sites',
+        sites: 'Source guide',
         privacy: 'Privacy',
         legal: 'Terms',
         disclaimer: 'Disclaimer',

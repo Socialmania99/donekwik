@@ -11,7 +11,7 @@ The [catalog](tests/catalog.md) lists 113 entries across nine categories. It inc
 | Package | Contents | Where it goes |
 |---|---|---|
 | GitHub Pages | A ready-built `docs/` folder with local assets and libraries | Repository root for deployments from the branch’s `/docs` folder |
-| Full Project | The same `docs/` folder, source, optional server, tests, reports and two workflows | Repository root for development, release builds or deployment through Actions |
+| Full Project | The same `docs/` folder, source, tests, reports and two workflows | Repository root for development, release builds or deployment through Actions |
 
 Both packages contain the same website. Extract one package. Keep the existing repository history, custom domain settings and any existing `CNAME` file. Neither ZIP contains a Git history or a private environment file.
 
@@ -20,7 +20,7 @@ Both packages contain the same website. Extract one package. Keep the existing r
 From the extracted folder, run the following command, then visit [localhost](http://localhost:8080/). On Windows, `py` can replace `python3`.
 
 ```sh
-python3 -m http.server 8080 --directory docs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
 Serve the site over localhost or HTTPS. Opening the HTML as a file can prevent web workers, modules, the camera and offline caching from working.
@@ -43,12 +43,12 @@ Serve the site over localhost or HTTPS. Opening the HTML as a file can prevent w
 | Text & lists | Hindi Unicode and Kruti Dev 010, handwriting, reading emphasis, Indian and international numbers, lists and test data |
 | Web | Syntax formatting, JSON tree view, XML, color codes, slugs, identifiers and editable policy drafts |
 | Encryption | Password-based AES-GCM messages, legacy DES compatibility, Base64, URL and HTML encoding, file checksums and text hashes |
-| Files | Select spreadsheet sheets and cell types, add document headings, change archive compression, download public files with the server |
+| Files | Select spreadsheet sheets and cell types, add document headings, change archive compression, save accessible files and ZIP contents locally |
 | Other | QR codes in PNG and SVG, camera mirror and snapshots, random IP examples and damaged copies for testing |
 
 ## Local data and limits
 
-- Files selected for conversion are processed in the browser. Download results before closing or reloading the tab. History keeps recent filenames, sizes, tools and timestamps on this device. Clear History on shared devices. Settings, favorites and the optional server URL also use local storage.
+- Files selected for conversion are processed in the browser. Download results before closing or reloading the tab. History keeps recent filenames, sizes, tools and timestamps on this device. Clear History on shared devices. Settings and favorites also use local storage.
 - The app caches local tools after the first successful load where service workers and storage are available. External media, search and API requests still need a connection.
 - Browser codecs and memory determine available formats and practical file size. Video conversion can take the duration of the clip. AVIF input and output are detected separately. PNG/JPG to SVG supports a single-color silhouette or an embedded original. Image cleanup trims edges and strips source metadata. It does not remove invisible SynthID.
 - Word conversion omits embedded pictures. Spreadsheet conversion focuses on values. Check advanced formulas, formatting and dates. Use installed fonts for Hindi and Marathi. Proofread Kruti Dev conversions, especially unusual conjuncts.
@@ -56,47 +56,46 @@ Serve the site over localhost or HTTPS. Opening the HTML as a file can prevent w
 - MD5 and SHA tools generate and compare one-way digests. There is no hash reversal or password recovery. DES is included for legacy data only. Test card examples use sandbox numbers. Social post images carry a mockup label. Review template drafts for your own business before publication.
 - Webcam requires permission. Choose Stop when finished. The damaged-file tool changes a copy in memory and leaves the source intact.
 
-## Connected tools
+## Try the downloader
 
-| Feature | Requirement |
+1. Open **Video downloader** or append `#download-video` to the site URL. Click **Try a sample** to load a three-second WebM clip with a quiet tone.
+2. Confirm you have permission to save it. Keep **Original quality** and choose **Get video**. Preview the result and click **Save**.
+3. For an edit, choose a supported video output. Set start and end times, height, sound, speed or quality. Choose **Convert video**. Keep the tab active while it records.
+4. Choose **Audio** to create an MP3 or WAV, **Thumbnail** to take a still image, or **Subtitles** to try the sample captions. The **Direct file** tab can save the original or make a ZIP.
+
+For an account export, open Video, Audio, Thumbnail or Subtitles. Drop a complete, unencrypted ZIP onto the file box. Choose the main action, then select the desired file inside the ZIP. DoneKwik lists compatible media and extracts just the selected entry. Use smaller archives with up to 3,000 matching entries. Links inside an account export are ignored.
+
+## What works online
+
+| Input | What to expect |
 |---|---|
-| YouTube charts and tag lookup | Supply your own YouTube Data API key at runtime, or paste saved JSON. Tags also accept saved page HTML with metadata. The browser sends live queries to Google. Keep keys out of static files. |
-| YouTube thumbnails and LINE | Public, accessible media and an internet connection. Provider restrictions can require opening a source link. |
-| Open-license search | Browser or server access to the selected provider. Check usage rights on the source page. |
-| Platform downloads | GitHub Pages can show a command for local use. One-click downloads need a connected server with yt-dlp and FFmpeg. Platform access is off by default. |
-| Direct file proxy | A running DoneKwik server and a supported public URL. |
+| HTTPS file link | The browser reads from the original host. The host must allow access from the site origin using CORS. Links requiring a signed-in session may fail. There is no proxy. |
+| HTML page | For a readable page, DoneKwik looks for published audio, video, poster and caption links. Pick a source to continue. Embedded player scripts do not run. |
+| Internet Archive item or Wikimedia Commons file page | Choose a published file from the provider’s metadata. File access can differ from access to the metadata. |
+| M3U8 link | Use **Video → Original quality**. Choose a variant if prompted. The browser assembles a complete, continuous, unencrypted on-demand playlist of up to 2,500 parts. Fragmented MP4 stays MP4. MPEG-TS stays TS. All required segments must be readable. Separate audio tracks are not remixed. |
+| YouTube and other social media | YouTube watch links work in Thumbnail for published posters. Use the platform’s export or download function for your own videos, then choose the local file or ZIP. DoneKwik does not convert arbitrary social watch pages into direct downloads. Live streams, encrypted playlists and DRM are unsupported. |
+| YouTube charts and tags | Supply your own YouTube Data API key for a live lookup, or use saved JSON. Tags also accept saved page HTML. Live lookups send the query and key to Google. Keep keys out of static files. |
+| LINE and open-license search | Public provider access is required. Review the license on the source page. Providers can set quotas or restrict downloads. |
 
-Use only material you have permission to handle. Avoid exposing an unrestricted download server publicly.
+The downloader uses up to 512 MiB of input per in-memory operation. Decoding and encoding can need much more working memory. Smaller devices may run out earlier. **Save original to disk** uses the browser’s file picker to stream large direct video and file links where supported. Streaming skips edits and does not place a copy in Results. Remote content and searches require internet access. Local files stay in the browser.
 
-## Source and optional server
+## Development and testing
 
-Use Node.js 22 or newer for development. From the full project, `npm start` prepares local browser libraries and starts [the app](http://localhost:3000/). The included browser bundles allow this step without fetching packages. For the downloader install yt-dlp and FFmpeg separately on PATH, or review the Dockerfile and use Docker Compose with a private `.env` based on `.env.example`.
-
-Use environment variables when starting Node directly. Configure `HOST=127.0.0.1` for local-only access, `PORT` for the listener, `CONTACT` for requests and `CORS_ORIGIN` for your exact Pages origin without a path. For example, the default GitHub Pages origin for this repository is `https://socialmania99.github.io`. Use your custom origin if applicable. Set `ALLOW_PLATFORMS=1` only for authorized downloads. Keep `ALLOW_PRIVATE` unset. The server also supports job, size, stream and duration limits. In the website’s downloader, enter the server URL and choose **Connect**. Use HTTPS for a remote server.
-
-Edit `index.html` for the original tool engine, `assets/extra.js` for new tools, `assets/ui.js` for routing and catalog behavior, and `assets/studio.css` for styling. To refresh from installed dependencies use `npm install`. Build scripts also use the supplied bundles when a package is absent. Run these from the project root after editing.
+The browser uses local JavaScript, CSS, fonts, workers and WebAssembly. Static hosting is sufficient. The ready-built site contains all runtime dependencies. Node.js 18 or newer runs the build scripts. Python 3 serves the development preview. The supplied browser bundles allow the build to run without a package install.
 
 ```sh
 npm run check
 npm run vendor
 npm run build:pages
+npm start
 ```
 
-Check the build reports six bundled libraries. Update the cache version in `sw.js` when changing cached files for a future release. The source HTML includes CDN fallbacks. Publish the generated `docs/` build to use the included local libraries.
-
-## Verification
-
-See the [Pages](tests/audit-static-report.md), [server](tests/audit-report.md) and [expanded](tests/expanded-report.md) reports. Counts overlap. Checks use Chromium, generated fixtures, local service responses and a simulated camera. Live providers and physical devices need separate verification.
-
-For the browser suites use Python 3, FFmpeg with ffprobe, Node, and the packages listed in `.github/workflows/audit.yml`. Use Pillow with AVIF support, pypdf with AES support, and install Playwright Chromium. With the preview running on port 8080, run the following commands from a second terminal.
+With the localhost preview running, a second terminal can run the checks below. See [.github/workflows/audit.yml](.github/workflows/audit.yml) for Python and Chromium setup. Tests use FFmpeg and ffprobe to generate synthetic files and verify outputs. Set HEIC_TEST to the path of a HEIC fixture and JSQR to a local jsQR module path to include both optional expanded checks.
 
 ```sh
-python3 tests/audit.py --static http://localhost:8080/
-python3 tests/audit.py
-python3 tests/expanded.py http://localhost:8080/
+python3 tests/downloads.py http://127.0.0.1:8080/
+python3 tests/expanded.py http://127.0.0.1:8080/
+python3 tests/audit.py --static http://127.0.0.1:8080/
 ```
 
-The expanded suite optionally accepts `HEIC_TEST` pointing to a sample HEIC file and `JSQR` pointing to the absolute path of the jsQR CommonJS bundle. Both checks ran for this release. These third-party test inputs are excluded from the release files.
-
-See [third-party components](THIRD_PARTY.md) and the [project license](LICENSE).
-
+The [release notes](RELEASE-NOTES.md) explain the test coverage and reference review. For distribution terms, see [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY.md).

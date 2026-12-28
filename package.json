@@ -2,16 +2,14 @@
   "name": "donekwik",
   "version": "1.0.0",
   "private": true,
-  "description": "DoneKwik: private in-browser converters and editors, plus an optional yt-dlp powered downloader server.",
-  "main": "server.js",
+  "description": "DoneKwik v1.0.0 \u00b7 113 browser tools and presets with no application backend",
   "scripts": {
-    "start": "node server.js",
+    "start": "npm run preview:pages",
     "vendor": "node scripts/vendor.js",
-    "check": "node --check server.js && node --check ytdl.js && node --check sw.js && node --check scripts/vendor.js && node --check assets/extra.js && node --check assets/ui.js && node --check assets/pdf-worker.js && node --check scripts/build-pages.js",
-    "audit": "python3 tests/audit.py",
     "build:pages": "node scripts/build-pages.js",
-    "preview:pages": "python3 -m http.server 8080 --directory docs",
-    "prestart": "node scripts/vendor.js"
+    "preview:pages": "python3 -m http.server 8080 --bind 127.0.0.1 --directory docs",
+    "check": "node --check sw.js && node --check scripts/vendor.js && node --check scripts/build-pages.js && node --check assets/media.js && node --check assets/downloads.js && node --check assets/ui.js && node --check assets/extra.js && node --check assets/pdf-worker.js",
+    "audit": "python3 tests/audit.py --static http://127.0.0.1:8080/"
   },
   "engines": {
     "node": ">=18"
