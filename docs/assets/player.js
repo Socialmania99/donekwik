@@ -63,7 +63,7 @@ const DKPlayer=(()=>{
       if(job)zip.file('links.json',JSON.stringify(job,null,2));
       const file=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
       await save('DoneKwik-v1.0.0-'+(group==='desktop'?'Desktop':'Browser-Companion')+'.zip',file);
-      status(group==='desktop'?'Extract the ZIP. On Windows run Setup-Windows.cmd once, then Start-Windows.cmd. Confirm permission in the app and choose Download.':'Extract the ZIP. Open Extensions in Chrome or Edge, enable Developer mode and choose Load unpacked. Select the extracted folder.')
+      status(group==='desktop'?'Extract the ZIP. On Windows, run Setup-Windows.cmd once, then Start-Windows.cmd. On macOS or Linux, follow README.md.':'Extract the ZIP. Open Extensions in Chrome or Edge, enable Developer mode and choose Load unpacked. Select the extracted folder.')
     }catch(e){status('Unable to create the package. '+e.message)}
   }
   function helpers(parent,status){

@@ -8,6 +8,8 @@ The [catalog](tests/catalog.md) lists 114 entries across nine categories. It inc
 
 ## Which ZIP to use
 
+Visit [DoneKwik apps](https://www.socialmania99.com/donekwik/#apps) for standalone desktop and browser companion downloads and installation instructions. These two ZIPs are generated from bundled source and exclude your links.
+
 | Package | Contents | Where it goes |
 |---|---|---|
 | GitHub Pages | A ready-built `docs/` folder with local assets and libraries | Repository root for deployments from the branch’s `/docs` folder |
@@ -114,6 +116,7 @@ With the localhost preview running, a second terminal can run the checks below. 
 
 ```sh
 node tests/companion.mjs
+python3 tests/apps.py http://127.0.0.1:8080/
 python3 tests/universal.py http://127.0.0.1:8080/
 python3 tests/options.py http://127.0.0.1:8080/
 python3 tests/downloads.py http://127.0.0.1:8080/

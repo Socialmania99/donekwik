@@ -72,7 +72,8 @@ for (let [key, icn, title] of [
     ['home', 'LayoutGrid', 'All tools'],
     ['fav', 'Star', 'Favorites'],
     ['res', 'FolderDown', 'Results'],
-    ['hv', 'History', 'History']
+    ['hv', 'History', 'History'],
+    ['apps', 'Laptop', 'Apps']
   ]) {
   let a = h('a');
   a.href = '#' + key;
@@ -120,7 +121,7 @@ function onView(id, k) {
   $('#hd').style.display = home ? 'none' : 'flex';
   [...nav.children].forEach(a => a.setAttribute('aria-current', a.hash === '#' + key ? 'page' : 'false'));
   pathTo(key);
-  document.title = (CARDS.find(c => c.path === key)?.title || 'Free online tools') + ' · DoneKwik'
+  document.title = (CARDS.find(c => c.path === key)?.title || (id==='info' && infoPages[k]?.[0]) || 'Free online tools') + ' · DoneKwik'
 }
 const search = $('#gs');
 
@@ -240,25 +241,70 @@ function paintHome() {
   }
   mark()
 }
+// Both apps are packaged from the bundled source, without the visitor's links.
+function appDownloads(page) {
+  const list=h('div','dk-app-list');
+  const apps=[
+    {id:'desktop',title:'Desktop downloader',platform:'Windows, macOS & Linux',group:'Media',icn:'Laptop',color:'#6554e5',
+      description:'Choose a video format, combine video and audio, or save a batch of up to 25 files. Uses yt-dlp and FFmpeg on your computer.',
+      action:'Download desktop ZIP',help:'Desktop setup',
+      steps:['Extract the ZIP. On Windows, review and run Setup-Windows.cmd once. Open Start-Windows.cmd to launch the app.',
+        'On macOS or Linux, follow README.md to install Python with Tk and the media tools. Run python3 DoneKwik.py in the extracted folder.',
+        'Paste a video link, confirm permission and choose Find formats. Select a format and click Download. For documents and archives, choose Direct file.']},
+    {id:'companion',title:'Browser companion',platform:'Chrome & Edge on desktop',group:'Web',icn:'MousePointer2',color:'#337cca',
+      description:'Save a file from the current page with your browser’s download manager. Use a permitted file link on sites where you’re signed in.',
+      action:'Download extension ZIP',help:'Extension setup',
+      steps:['Extract the ZIP. Open the Extensions page in Chrome or Edge and turn on Developer mode.',
+        'Choose Load unpacked and select the folder containing manifest.json. Pin DoneKwik for quick access.',
+        'Open the source page. Choose Find files on this page in the extension, or right-click an available file and select Save file with DoneKwik.']}
+  ];
+  for(const item of apps){
+    const article=h('article','dk-app card'),top=h('div','dk-app-top'),badge=h('span','dk-version','v1.0.0');
+    top.innerHTML=art(item);top.append(badge);
+    const download=h('button','btn'),details=h('details'),steps=h('ol'),msg=h('p','dk-app-status');
+    msg.setAttribute('role','status');
+    download.innerHTML=icon('Download',17);download.append(item.action);
+    for(const step of item.steps)steps.append(h('li','',step));
+    details.append(h('summary','',item.help),steps);
+    download.onclick=async()=>{
+      msg.textContent='Preparing your ZIP…';download.disabled=true;
+      try{await DKPlayer.packageZip(item.id,message=>{msg.textContent=message})}
+      finally{download.disabled=false}
+    };
+    article.append(top,h('h2','',item.title),h('span','dk-os',item.platform),h('p','mu',item.description),download,msg,details);
+    list.append(article)
+  }
+  const web=h('div','dk-web card'),copy=h('div'),link=h('a','ghost','Open Universal downloader →');
+  link.href='#download-any';
+  copy.append(h('h2','','Prefer to stay in the browser?'),h('p','mu','Save direct file links individually or together in a ZIP.'));
+  web.append(copy,link);
+  page.append(list,web,h('p','dk-access mu','Both ZIPs exclude your links. Only save content you have permission to download. Availability depends on the source. Protected playback is unsupported.'))
+}
+
 const infoPages = {
+  apps: ['DoneKwik apps'],
   blog: ['DoneKwik guides', 'Three ways to combine tools and get more from a single file.'],
   about: ['About DoneKwik',
     'DoneKwik v1.0.0 is a collection of browser tools by Socialmania99. Convert a file, edit it, then select a result to send it to another tool. Most tools run locally.'
   ],
   privacy: ['Privacy',
     'Converters and editors run in this tab. Settings, favorites, and up to 12 result filenames with sizes, tool names and times stay in local storage. Clear recent files on the History page. Reloading releases working files.',
+    'The Apps page builds both ZIPs in your browser without including your links. The desktop app contacts the sources you choose. The browser companion uses your browser’s download manager. If you include links in a customized ZIP, keep that ZIP private.',
     'Online search, thumbnail, sticker and YouTube requests contact the respective providers. Direct links are fetched from their original hosts. Camera access is optional. Hosting providers may keep request logs.'
   ],
   faq: ['Frequently asked questions',
     'Can I work offline? • Once the site finishes caching, local tools work offline. Online services still require a connection.',
     'Where are my results? • Open Results in this tab. Download files before refreshing. History stores recent filenames only.',
     'How do I save several files? • Open Universal downloader. Enter one public file URL per line and confirm permission. Choose Get files, then Save all as ZIP. Each file can also be saved individually.',
-    'How do I save a video? • Open Video downloader. Paste an accessible video link or choose a file, select an output, then choose Get video or Convert video and Save. Some platforms only allow their own download controls. Use only content you have permission to download.',
+    'How do I save a video? • Paste a direct media URL in Video downloader, choose Get video and save the result. For supported player pages, choose Desktop download to prepare the app with your link. Open it on your computer, confirm permission, then choose Find formats and Download.',
+    'Can I record a tab? • On a compatible desktop browser, choose Record a tab, select the tab and share its audio. Return here to stop, preview and save your WebM recording.',
+    'What if the file needs a sign-in? • Sign in at the original site and use its download control or an authorized file link with the browser companion. Some services restrict downloads.',
     'Can I process a batch? • Choose Add files. Reorder files with the arrows, run a compatible tool, then save selected outputs together as a ZIP.'
   ],
   news: ['What’s new',
-    'DoneKwik v1.0.0 includes a searchable catalog, direct tool links, custom QR codes, social mockups, PDF password protection, Hindi text conversion and code formatters.',
-    'Universal downloader supports a list of public files, original saves and batch ZIPs. The video workspace also accepts local media export ZIPs.',
+    'DoneKwik v1.0.0 now has a dedicated Apps page. Get the desktop downloader for Windows, macOS and Linux or the Chrome and Edge companion.',
+    'Paste a supported video page into Video downloader to see desktop options or record a tab in compatible browsers. The desktop app lists available formats and can merge audio and video with FFmpeg.',
+    'Universal downloader accepts up to 25 file links. Save the results one at a time or as a ZIP. You can also prepare a batch for the desktop app.',
     'Use Ctrl K or ⌘ K from any screen to search. Drop files to find compatible tools.'
   ],
   disclaimer: ['Disclaimer',
@@ -285,6 +331,18 @@ function route() {
     hd(['DoneKwik', title], title);
     const page = $('#info');
     page.replaceChildren(...p.map(x => h('p', '', x)));
+    page.classList.toggle('dk-apps',k==='apps');
+    if(k==='apps'){
+      hd(['DoneKwik','Apps'],title,'Choose a downloader for your computer or browser.');
+      appDownloads(page)
+    }
+    if(k==='news'||k==='faq'){
+      const bar=h('div','dk-shortcuts');
+      for(const [key,label] of [['apps','Get the apps'],['download-any','Universal downloader'],['download-video','Video downloader']]){
+        const link=h('a',key==='apps'?'btn':'ghost',label);link.href='#'+key;bar.append(link)
+      }
+      page.append(bar)
+    }
     if (k === 'blog') {
       for (const [title, copy, ids] of [
         ['Get under a photo upload limit', 'Crop to the required ratio first. Select the result and send it to Compress image. Set a target size in KB. If the photo loses too much detail, try a smaller width and inspect the new output before saving.', ['crop', 'compress']],
@@ -400,6 +458,7 @@ for (let [name, ids] of [
     }
   else
     for (let [k, label] of Object.entries({
+        apps: 'Download apps',
         about: 'About',
         news: 'What’s new',
         blog: 'Blog & guides',

@@ -9,8 +9,8 @@ function dtab(k,u){downloads.switchTab(k,u)}
 const downloads=(()=>{
   const M=DKMedia;
   const modes={
-    any:['Universal downloader','Get files from public links. Save them individually or together in a ZIP.'],
-    video:['Video downloader','Save a video at its original quality or edit a clip in this browser.','Direct videos, readable pages and clear on-demand M3U8 playlists','video/*,.mkv,.mov,.webm,.m4v'],
+    any:['Universal downloader','Save files in your browser or choose Desktop download for video pages and large files.'],
+    video:['Video downloader','Save a direct video, edit a clip or choose how to save a supported video link.','Paste a video page, direct media link or unencrypted on-demand M3U8 playlist.','video/*,.mkv,.mov,.webm,.m4v'],
     audio:['Audio extractor','Extract a soundtrack, trim a clip or convert an audio file.','Video or audio file link','audio/*,video/*'],
     subs:['Download subtitles','Select a published track or convert an existing caption file.','Direct SRT, VTT or a page with caption tracks','.srt,.vtt'],
     thumb:['Download thumbnails','Capture a frame or save a published YouTube thumbnail.','Video, image or YouTube link','video/*,image/*'],
@@ -187,6 +187,7 @@ const downloads=(()=>{
     }
     const [title,description,hint,accept]=modes[k];
     hd(['All tools','Downloads'],title,description);
+    document.title=title+' · DoneKwik';
     el('dopen').hidden=k!=='open';el('dmain').hidden=['open','any'].includes(k);universal.show(k,u);
     if(k==='open'||k==='any')return;
     el('hint').textContent=hint;

@@ -75,7 +75,7 @@ select:focus,textarea:focus,input:focus{outline:2px solid color-mix(in srgb,var(
 .dinfo{display:flex;gap:12px;margin-top:10px;align-items:center}.dinfo img{width:120px;border-radius:12px}
 @media (max-width:1180px){.work{grid-template-columns:minmax(0,1fr)}#det{position:static;border-left:0;border-top:1px solid var(--bd);min-height:0;max-height:none}}
 @media (max-width:820px){.app{grid-template-columns:minmax(0,1fr)}#nav{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:10px;gap:4px}.logo,.nl{display:none}.ns,.ng{flex-direction:row;margin:0}.top{position:static}.panel{padding:16px}.usage{display:none}}
-</style><link rel="stylesheet" href="assets/studio.css?asset=3f070ac5879a"><link rel="stylesheet" href="assets/downloads.css?asset=7f8093b0c15e">
+</style><link rel="stylesheet" href="assets/studio.css?asset=d35b9ed0d9d0"><link rel="stylesheet" href="assets/downloads.css?asset=7f8093b0c15e">
 <script src="./vendor/jszip.min.js"></script>
 <script src="./vendor/pdf-lib.min.js"></script>
 <script src="./vendor/lame.min.js"></script>
@@ -553,7 +553,7 @@ function suggest(files){if(!files.length)return;const ids=new Set(),sg=$('#sg');
  let b=h('button','ghost','Dismiss');b.onclick=()=>sg.replaceChildren();$('.act',sg).append(b);sg.scrollIntoView({block:'center'})}
 const hdrop=$('#hdrop');hdrop.ondragover=e=>{e.preventDefault();hdrop.classList.add('on')};hdrop.ondragleave=()=>hdrop.classList.remove('on');hdrop.ondrop=e=>{e.preventDefault();hdrop.classList.remove('on');suggest([...e.dataTransfer.files])};$('#hf').onchange=e=>{showHome('All');suggest([...e.target.files]);e.target.value=''};
 $('#addf').onclick=()=>$('#af').click();$('#af').onchange=e=>{showHome('All');suggest([...e.target.files]);e.target.value=''};
-</script><script src="assets/sources.js?asset=34529de63a9a"></script><script src="assets/media.js?asset=20214c352bc7"></script><script src="assets/packages.js?asset=1bcd722eff38"></script><script src="assets/player.js?asset=c50d5e913aa2"></script><script src="assets/downloads.js?asset=7fce45e1a8c0"></script><script src="assets/universal.js?asset=2453dc0b247a"></script><script src="assets/ui.js?asset=dac66f01a452"></script><script>
+</script><script src="assets/sources.js?asset=34529de63a9a"></script><script src="assets/media.js?asset=20214c352bc7"></script><script src="assets/packages.js?asset=1bcd722eff38"></script><script src="assets/player.js?asset=a6c8acc5a9ec"></script><script src="assets/downloads.js?asset=3cf34f1ed303"></script><script src="assets/universal.js?asset=2453dc0b247a"></script><script src="assets/ui.js?asset=84927f25f5ee"></script><script>
 const root=document.documentElement,isDark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
 function theme(t){root.dataset.theme=t;$('#theme').innerHTML=ic(t==='dark'?'sun':'moon',18);try{localStorage.setItem('dk-theme',t)}catch(e){}}
 let t0=null;try{t0=localStorage.getItem('dk-theme')}catch(e){}theme(t0||(isDark()?'dark':'light'));$('#theme').onclick=()=>theme(isDark()?'light':'dark');
