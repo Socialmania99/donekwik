@@ -7,7 +7,9 @@ chrome.runtime.onInstalled.addListener(()=>{
 chrome.contextMenus.onClicked.addListener(async info=>{
   if(info.menuItemId!=='dk-save')return;
   try{
-    await directSave(info.srcUrl||info.linkUrl,true);
+    const player=playerLink(info.linkUrl)||playerLink(info.srcUrl);
+    if(player)await chrome.tabs.create({url:player});
+    else await directSave(info.srcUrl||info.linkUrl,true);
     await chrome.action.setBadgeText({text:''})
   }catch{
     await chrome.action.setBadgeBackgroundColor({color:'#c13264'});

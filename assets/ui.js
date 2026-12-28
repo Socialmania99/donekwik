@@ -109,6 +109,7 @@ function syncStar() {
 
 function onView(id, k) {
   if (id !== 't-camera') stopCamera();
+  if (id !== 'dl') downloads.closePlayer();
   let home = id === 'home',
     key = home ? (mode === 'All' ? 'home' : mode) : id === 'dl' ? 'download-' + dk : id === 'info' ? k : id;
   $('#hero').hidden = !(home && mode === 'All');
@@ -147,7 +148,7 @@ function card(c) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     if(c.id==='download-any' && /^https?:\/\//i.test(search.value.trim())){
-      const pasted=search.value.trim();search.value='';mq='';showDl('any',pasted)
+      const pasted=search.value.trim();search.value='';mq='';showDl(DKSources.publicPost(pasted)?'video':'any',pasted)
     }else c.go()
   };
   let b = h('button', 'star'),
@@ -269,7 +270,9 @@ function route() {
   routeBusy = true;
   let k = location.hash.slice(1),
     c = CARDS.find(c => c.path === k);
-  if (c) c.go();
+  const player=k.match(/^download-(video|audio|subs|thumb)\?youtube=([a-zA-Z0-9_-]{11})$/);
+  if(player)showDl(player[1],DKPlayer.watch(player[2]));
+  else if (c) c.go();
   else if (['fav', 'res'].includes(k)) showHome(k);
   else if (['sites', 'legal', 'hv'].includes(k)) showView(k, {
     sites: 'Source guide',
@@ -338,7 +341,7 @@ search.onkeydown = e => {
     let u = search.value.trim();
     search.value = '';
     search.oninput();
-    showDl('any', u)
+    showDl(DKSources.publicPost(u)?'video':'any', u)
   } else $('#hgrid .launch')?.click()
 };
 addEventListener('keydown', e => {

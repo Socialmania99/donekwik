@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+require('./packages.js');
 // Copies the browser libraries from node_modules into ./vendor and writes index.local.html,
 // a copy of index.html that loads them from ./vendor (works offline / behind firewalls).
 // The checked-in docs/vendor bundles are used if node_modules is missing. The build fails on missing bundles.

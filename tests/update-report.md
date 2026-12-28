@@ -7,4 +7,5 @@ Upgrade from the previous browser-only release in a Chromium profile with its ol
 - PASS · Saved favorites survive upgrade
 - PASS · Offline cache contains upgraded scripts
 - PASS · All three universal demo files available offline
+- PASS · Player options available after offline upgrade
 - PASS · No uncaught errors during upgrade

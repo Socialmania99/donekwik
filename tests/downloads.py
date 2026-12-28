@@ -141,7 +141,7 @@ with sync_playwright() as pw:
     test('Wikimedia Commons file selection',lambda:verify(run(src='https://commons.wikimedia.org/wiki/File:Video.mp4',choice=True)[1]==(td/'video.mp4').read_bytes()))
     test('HLS master and fragmented MP4',lambda:verify(check_media(run(src='master.m3u8',choice=True)[1],ext='mp4')>2.6))
     test('HLS byte ranges and TS output',lambda:verify(check_media(run(src='range.m3u8')[1],ext='ts')>2.6))
-    for link,why in [('denied.mp4','cannot read'),('wrong.mp4','valid media'),('login.webm','valid media'),('missing','404'),('empty','no downloadable'),('encrypted.m3u8','encrypted'),('live.m3u8','on-demand'),('https://youtu.be/abcdefghijk','exported'),('https://www.netflix.com/title/1','protected'),('ftp://test.example/movie.mp4','HTTPS')]:
+    for link,why in [('denied.mp4','cannot read'),('wrong.mp4','valid media'),('login.webm','valid media'),('missing','404'),('empty','no downloadable'),('encrypted.m3u8','encrypted'),('live.m3u8','on-demand'),('https://www.netflix.com/title/1','protected'),('ftp://test.example/movie.mp4','HTTPS')]:
         test('Clear fallback for '+link,lambda:run(src=link,error=why))
     def cancel():
         p.evaluate("showDl('video','')");p.click('#demo');p.locator('#dopt select[name=fmt]').select_option(index=1)

@@ -8,7 +8,7 @@
     "vendor": "node scripts/vendor.js",
     "build:pages": "node scripts/build-pages.js",
     "preview:pages": "python3 -m http.server 8080 --bind 127.0.0.1 --directory docs",
-    "check": "node --check sw.js && node --check scripts/vendor.js && node --check scripts/build-pages.js && node --check assets/sources.js && node --check assets/universal.js && node --check assets/media.js && node --check assets/downloads.js && node --check assets/ui.js && node --check assets/extra.js && node --check assets/pdf-worker.js",
+    "check": "node --check sw.js && node --check scripts/vendor.js && node --check scripts/build-pages.js && node --check assets/sources.js && node --check assets/universal.js && node --check assets/media.js && node --check scripts/packages.js && node --check assets/player.js && node --check assets/downloads.js && node --check assets/ui.js && node --check assets/extra.js && node --check assets/pdf-worker.js",
     "audit": "python3 tests/audit.py --static http://127.0.0.1:8080/"
   },
   "engines": {

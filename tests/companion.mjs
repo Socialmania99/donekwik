@@ -9,8 +9,9 @@ function check(label,value){assert.ok(value,label);console.log('PASS',label);pas
 check('Manifest and entry points',manifest.version==='1.0.0'&&manifest.manifest_version===3&&!!src(manifest.background.service_worker)&&!!src(manifest.action.default_popup));
 check('No persistent site permissions',!manifest.host_permissions&&!manifest.content_scripts&&!manifest.externally_connectable);
 check('Identical link handling',src('sources.js')===src('../assets/sources.js'));
-const seen=[],files=[],handlers={};
+const seen=[],files=[],handlers={},tabs=[];
 const env=vm.createContext({URL,setTimeout,console,document:{querySelectorAll:()=>files},chrome:{
+  tabs:{create:async o=>tabs.push(o)},
   runtime:{onInstalled:{addListener:f=>handlers.install=f}},
   action:{setBadgeText:()=>{},setBadgeBackgroundColor:()=>{}},
   downloads:{download:async o=>{seen.push(o);return seen.length}},
@@ -32,6 +33,9 @@ for(const [tagName,src,no] of [['VIDEO','https://media.example/m.mp4'],['A','htt
  files.push({tagName,src,textContent:'',naturalWidth:640,closest:()=>no,hasAttribute:()=>false})
 }
 check('Source picker discovers and deduplicates published files and respects nodownload',run('visibleSources()').length===3);
+await handlers.clicked({menuItemId:'dk-save',linkUrl:'https://youtu.be/AbCd1F-g_2H?si=discard-me'});
+check('Share link opens DoneKwik video options with the ID only',tabs.length===1&&tabs[0].url==='https://www.socialmania99.com/donekwik/#download-video?youtube=AbCd1F-g_2H'&&seen.length===2);
+check('Reject lookalike host',!run("playerLink('https://youtube.com.example.org/watch?v=abcdefghijk')"));
 const html=src('popup.html');
 check('Popup has all scripts and controls',Array.from(html.matchAll(/src="([^"]+)"/g)).every(m=>existsSync(new URL(m[1],dir)))&&Array.from(src('popup.js').matchAll(/\$\('(\w+)'\)/g)).every(m=>html.includes('id="'+m[1]+'"')));
 writeFileSync(new URL('companion-report.md',import.meta.url),'# DoneKwik v1.0.0 optional companion\n\n'+passed.length+' unit checks passed. Chrome extension APIs and DOM nodes were simulated. Installation and native save dialogs require manual verification in desktop Chrome or Edge.\n\n'+passed.map(x=>'- PASS · '+x).join('\n')+'\n')

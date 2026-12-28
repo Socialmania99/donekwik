@@ -23,6 +23,7 @@ const downloads=(()=>{
   '<div class="source-hint mu" id="hint"></div><div class="drop local-d" id="ldrop"><span id="di"></span><div><b>Choose a file</b> or drop it here<small id="chosen">Use a local file or a media export ZIP</small></div><input id="dlocal" type="file" aria-label="Choose local source" hidden></div>'+
   '<div id="dsite" class="source-hint" aria-live="polite"></div><div id="dopt" class="opts"></div>'+
   '<label class="chk"><input type="checkbox" id="dok"><span>I have permission to save this content. <a href="#legal">Terms</a></span></label>'+
+  '<div id="player-tools" hidden></div>'+
   '<div class="act"><button class="btn" id="dgo"></button><button class="ghost" id="dstream">Save original to disk</button><button class="ghost" id="dcancel" hidden>Cancel</button><button class="ghost" id="dclear">Clear</button></div>'+
   '<div class="pg"><i></i></div><p class="st" role="status" id="dst"></p><div id="dchoices"></div><div id="dresults"></div></div>'+
   '<div class="card" id="dopen" hidden><div class="dbar"><select id="os" aria-label="Source" style="width:auto"><option value=openverse-images>Images (Openverse)<option value=openverse-audio>Audio (Openverse)<option value=commons>Wikimedia Commons<option value=archive>Internet Archive<option value=gutenberg>Books (Gutenberg)</select><input id="oq" aria-label="Search for media" placeholder="Search free-to-use media"><button class="btn" id="osb">Search</button></div><p class="st" id="ost"></p><div class="grid" id="ores" style="margin-top:10px"></div></div>';
@@ -32,6 +33,7 @@ const downloads=(()=>{
   function external(url,label,cls=''){
     const a=h('a',cls,label);a.href=M.link(url);a.target='_blank';a.rel='noopener noreferrer';return a
   }
+  DKPlayer.helpers(el('dmain'),set);
   let local=null,job=null;
   function field(n,l,control){
     const label=h('label','',l);control.name=n;label.append(control);opts.append(label);return control
@@ -77,14 +79,62 @@ const downloads=(()=>{
       };select.onchange()
     }
   }
-  function youtube(raw) {
-    try{const u=new URL(raw);if(!/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/.test(u.hostname))return;
-      const id=u.searchParams.get('v')||u.pathname.split('/').filter(Boolean).pop();
-      if(/^[\w-]{11}$/.test(id))return id
-    }catch{}
+  const youtube=DKSources.youtube;
+  let activePlayer=null,recording=false;
+  function closePlayer(){
+    activePlayer?.close?.();activePlayer=null
+  }
+  window.addEventListener('pagehide',closePlayer);
+  function consent(){
+    if(el('dok').checked)return true;
+    set('Confirm you have permission to save this content.');el('dok').focus();return false
+  }
+  function showPlayer(raw,id,isYouTube){
+    const slot=el('dsite'),tools=el('player-tools'),mode=dk==='file'?'video':dk;
+    const url=isYouTube?DKPlayer.watch(id):M.link(raw);
+    const top=h('div',isYouTube?'player-top youtube-top':'player-top'),tabs=h('div','player-tabs'),pane=h('div','player-pane');
+    const canCapture=['video','audio'].includes(mode)&&DKPlayer.canRecord()&&(mode!=='audio'||MediaRecorder.isTypeSupported('audio/webm'));
+    const studio=isYouTube?('https://studio.youtube.com/video/'+id+'/'+(mode==='subs'?'translations':'edit')):url;
+    const nav=h('div','act');
+    top.append(h('b','',isYouTube?'YouTube · '+id:new URL(url).hostname),external(url,isYouTube?'Open video ↗':'Open source ↗','ghost'));
+    if(isYouTube){
+      nav.append(external(studio,'YouTube Studio ↗','ghost'),button('Get thumbnail',()=>showDl('thumb',raw)));
+    }
+    const localButton=button('Choose local file',()=>el('dlocal').click());nav.append(localButton);
+    slot.append(top,h('p','mu','This link opens a player. Choose a way to save your '+({video:'video',audio:'audio',subs:'subtitles'})[mode]+'.'),nav);
+    tools.replaceChildren(tabs,pane);
+    const lock=active=>{
+      recording=active;
+      for(const e of [input,el('dlocal'),el('demo'),el('dp'),el('dclear'),el('dok')])e.disabled=active;
+      tabs.inert=slot.inert=el('dtabs').inert=active
+    };
+    const choices=[];
+    const desktop=DKSources.publicPost(url);
+    if(desktop)choices.push(['desktop','Desktop download']);
+    if(canCapture)choices.push(['record',mode==='audio'?'Record tab audio':'Record a tab']);
+    choices.push(['export',isYouTube?'My uploads':'Source download']);
+    if(!isYouTube)choices[desktop?'push':'unshift'](['find','Find published files']);
+    const select=value=>{
+      closePlayer();reset();pane.replaceChildren();
+      for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.way===value);
+      if(value==='desktop'){
+        activePlayer={start:DKPlayer.desktop(pane,url,mode,consent,set)}
+      }else if(value==='record'){
+        activePlayer=DKPlayer.capture(pane,mode,consent,present,set,lock)
+      }else if(value==='find'){
+        pane.append(h('p','mu','Look for public files the site allows your browser to read. You can also use the source’s download controls.'));
+        const start=button('Find files',()=>run(false,'',0,true),'btn');pane.append(start);activePlayer={start}
+      }else{
+        const text=mode==='subs'?'Open Subtitles in Studio, choose a language, then use the track menu to download captions.': 'In YouTube Studio, select Content, find your upload, then choose Menu → Download. Import the MP4 here to edit it or extract audio.';
+        pane.append(h('p','',isYouTube?text:'Use the download or export control on the original page, then import the file here.'),external(isYouTube&&mode!=='subs'?'https://studio.youtube.com/':studio,isYouTube?'Open YouTube Studio ↗':'Visit original page ↗','ghost'));
+        const start=button('Import file or ZIP',()=>el('dlocal').click(),'btn');pane.append(start);activePlayer={start}
+      }
+    };
+    for(const [value,title] of choices){const b=button(title,()=>select(value),'ghost');b.dataset.way=value;tabs.append(b)}
+    select(choices[0][0])
   }
   function chooseLocal(f){
-    if(job)return;
+    if(job||recording)return;
     local=f||null;input.value='';el('dlocal').value='';
     el('chosen').textContent=local?local.name+' · '+fmt(local.size):'Use a local file or a media export ZIP';
     el('ldrop').classList.toggle('on',!!local);reset();sync()
@@ -93,11 +143,23 @@ const downloads=(()=>{
   function sync(){
     const raw=input.value.trim(),s=siteOf(raw),slot=el('dsite'),yt=youtube(raw);
     if(!local)el('chosen').textContent=dk==='file'?'Process a file on this device':'Use a local file or a media export ZIP';
+    closePlayer();
     slot.replaceChildren();
+    let social=false;
+    if(!local&&!yt&&raw&&s?.tier!=='drm'&&['video','audio','subs','file'].includes(dk)){
+      try{social=DKSources.type(M.link(raw)).kind==='platform'&&!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(new URL(raw).hostname)}catch{}
+    }
+    const player=!!((yt&&dk!=='thumb')||social);
+    if(modes[dk])$('#sub').textContent=player?'Choose how to save media from this player link.':modes[dk][1];
+    slot.classList.toggle('player-info',player);
+    opts.hidden=el('ldrop').hidden=el('hint').hidden=action.hidden=player;
+    el('player-tools').hidden=!player;el('player-tools').replaceChildren();
+    if(player){
+      el('dstream').hidden=true;
+      showPlayer(raw,yt,!!yt);return
+    }
     if(yt&&dk==='thumb')slot.textContent='Using the published video thumbnail. Frame time applies to video files only.';
-    else if(yt){
-      slot.append(h('p','','YouTube watch links are player pages. For your own video, use Download in YouTube Studio, then choose that file here.'),external('https://studio.youtube.com/','Open YouTube Studio','ghost'),button('Get thumbnail',()=>showDl('thumb',raw)))
-    } else if(s?.tier==='drm')slot.textContent='Protected streaming is unsupported.';
+    else if(s?.tier==='drm')slot.textContent='Protected streaming is unsupported.';
     else if(raw) {
       try{
         const url=M.link(raw);
@@ -109,12 +171,15 @@ const downloads=(()=>{
       const kind=DKSources.type(M.link(raw)).kind;
       if(dk==='video'&&['subs','file','image','audio'].includes(kind))slot.append(button('Open in Universal',()=>showDl('any',raw)));
     }catch{}
+    if(dk==='thumb')opts.querySelector('[name=at]').parentElement.hidden=!!yt;
     const original=vals().fmt==='original';
     action.textContent=dk==='video'&&!original?'Convert video':({video:'Get video',audio:original?'Get audio':'Extract audio',subs:'Get subtitles',thumb:'Get thumbnail',file:'Get file'})[dk]||'Get file';
     el('dstream').hidden=!window.showSaveFilePicker||!!local||!raw||!original||!['video','file'].includes(dk)||!!yt||/\.m3u8([?#]|$)/i.test(raw);
     el('dstream').title='Write a large direct file to disk without buffering it in memory'
   }
   function switchTab(k,u){
+    closePlayer();
+    if(u===undefined&&k==='any'&&!el('dmain').hidden&&DKSources.publicPost(input.value.trim())&&!dq('#ulinks').value.trim())u=input.value.trim();
     if(job){job.abort();job=null;busy(false)}
     dk=k;pathTo('download-'+k);
     for(const b of el('dtabs').children){
@@ -129,13 +194,13 @@ const downloads=(()=>{
     const sampleURL=new URL('assets/sample.'+(k==='subs'?'vtt':'webm'),location.href).href;
     if(u===undefined&&['vtt','webm'].some(x=>input.value===new URL('assets/sample.'+x,location.href).href))input.value=sampleURL;
     input.placeholder='Paste an https:// link';el('di').innerHTML=icon('Upload',23);
-    if(u!==undefined){chooseLocal(null);input.value=u}
+    if(u!==undefined){local=null;el('dlocal').value='';el('ldrop').classList.remove('on');input.value=u}
     if(k==='file'&&!local)el('chosen').textContent='Process a file on this device';
     renderOptions();reset();sync()
   }
   function busy(v){
     for(const e of [input,el('dlocal'),el('demo'),el('dp'),el('dclear'),el('dok'),action,el('dstream')])e.disabled=v;
-    el('dcancel').hidden=!v;opts.inert=v;choices.inert=v
+    el('dcancel').hidden=!v;opts.inert=v;choices.inert=v;el('player-tools').inert=v;el('dsite').inert=v
   }
   function present(blob,name,custom){
     if(!blob?.size)throw Error('The output is empty. Check the file and options.');
@@ -288,11 +353,12 @@ const downloads=(()=>{
     }
     if(!signal.aborted)set('Ready. Save your file or send it to another tool.',1)
   }
-  async function run(stream=false,selected='',depth=0) {
-    if(job)return;
+  async function run(stream=false,selected='',depth=0,discover=false) {
+    if(job||recording)return;
+    if(activePlayer&&!discover&&!selected){activePlayer.start?.focus();return}
     if(!el('dok').checked)return set('Confirm you have permission to save this content.');
     if(!local&&!input.value.trim()&&!selected)return set('Choose a file or enter a source link.');
-    for(const i of opts.querySelectorAll('input'))if(!i.reportValidity())return;
+    if(!opts.hidden)for(const i of opts.querySelectorAll('input'))if(!i.reportValidity())return;
     const g=vals(), controller=job=new AbortController(),signal=controller.signal;
     let sink=null,url='';
     reset();busy(true);
@@ -310,7 +376,9 @@ const downloads=(()=>{
         url=DKSources.type(M.link(selected||input.value.trim())).url;
         const yt=youtube(url);
         if(siteOf(url)?.tier==='drm')throw Error('Protected streaming is unsupported.');
-        if(yt&&dk!=='thumb')throw Error('Use an exported video file or the Thumbnail tab.');
+        if(yt&&dk!=='thumb'){
+          job=null;busy(false);return switchTab(dk,url)
+        }
         if(stream){
           const name=M.getName(url);
           const handle=await window.showSaveFilePicker({suggestedName:g.name.trim()?M.fileName(g.name)+(M.suffix(name)?'.'+M.suffix(name):''):name});
@@ -338,7 +406,9 @@ const downloads=(()=>{
         set(e.message||'Could not process the source.');
         if(url&&!youtube(url)&&siteOf(url)?.tier!=='drm'){
           choices.append(external(url,'Original link ↗','ghost'),button('Try Universal',()=>showDl('any',url)));
-          if(/cannot read/i.test(e.message))choices.append(h('small','mu','Right-click or long-press Original link to save. For social posts, use the provider’s official download control.'))
+          if(/cannot read|no downloadable source/i.test(e.message)){
+            choices.append(h('small','mu','For an authorized private file, sign in on the original site and save its file link with the browser companion. For a public video page, paste the link into the desktop app and choose Find formats.'),button('Get desktop app',()=>DKPlayer.packageZip('desktop',set)),button('Get browser companion',()=>DKPlayer.packageZip('companion',set)))
+          }
         }
       }
     }finally {if(job===controller){job=null;busy(false)}}
@@ -366,6 +436,6 @@ const downloads=(()=>{
   el('dclear').onclick=()=>{chooseLocal(null);el('dok').checked=false;renderOptions();reset();sync()};
   action.onclick=()=>run();el('dstream').onclick=()=>run(true);
   el('osb').onclick=osearch;el('oq').onkeydown=e=>{if(e.key==='Enter')osearch()};
-  return {switchTab}
+  return {switchTab,closePlayer}
 })();
 

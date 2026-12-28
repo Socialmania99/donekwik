@@ -8,13 +8,18 @@ const universal=(()=>{
    '<div class="opts" id="uoptions"><label>When a link is a page<select id="upage"><option value="discover">Find published files</option><option value="raw">Save HTML source</option></select></label>'+
    '<label>Filename prefix (optional)<input id="uprefix" maxlength="50" placeholder="Keep original names"></label></div>'+
    '<label class="chk"><input type="checkbox" id="uok">I have permission to save these files.</label>'+
-   '<div class="act"><button class="btn" id="ugo">Get files</button><button class="ghost" id="uzip" hidden>Save all as ZIP</button><button class="ghost" id="ucancel" hidden>Cancel</button><button class="ghost" id="uclear">Clear</button></div>'+
+   '<div class="act"><button class="btn" id="ugo">Get files</button><button class="ghost" id="uzip" hidden>Save all as ZIP</button><button class="ghost" id="ucancel" hidden>Cancel</button><button class="ghost" id="udesktop">Desktop download</button><button class="ghost" id="uclear">Clear</button></div>'+
+   '<section id="ubatch" class="dk-batch" hidden><b>Save on this computer</b><p class="mu">Use the desktop app for video pages, available quality levels, DASH or large files. For account-only files, use the browser companion while signed in to the original site.</p>'+
+   '<label>Desktop output<select id="uformat"><option>Best video + audio</option><option>MP4 if available</option><option>Up to 1080p</option><option>Up to 720p</option><option>Audio MP3</option><option>Audio WAV</option><option>Audio M4A</option><option>Thumbnail</option><option>Direct file</option></select></label>'+
+   '<label class="chk"><input id="uinclude" type="checkbox"><span>Include these links in the ZIP as plain text. Keep it private if a link grants access.</span></label>'+
+   '<div class="act"><button id="uapp" class="btn">Get desktop app (.zip)</button><button id="ucompanion" class="ghost">Get browser companion (.zip)</button></div></section>'+
    '<p role="status" aria-live="polite" id="ustatus"></p><div id="urows"></div>'+
    '<details class="u-notes"><summary>Large files, platform links and browser access</summary><p>For a large file, choose Save to disk when available. If a source blocks reading, right-click or long-press its original link and choose Save link as, or open it and use your browser’s save controls. A sign-in or player page may require the provider’s own download button.</p>'+
    '<p>You can also use the optional DoneKwik companion included in the full project on desktop Chrome and Edge. It uses the browser download manager. It cannot unlock private or protected videos.</p><p>Files stay on this device. Links go directly to their hosts when you request them. Each in-memory batch is limited to 512 MiB.</p></details>';
   const $u=id=>root.querySelector('#u'+id),input=$u('links'),rows=$u('rows'),status=$u('status'),go=$u('go'),zip=$u('zip'),ok=$u('ok');
   const make=(label,fn,primary=false)=>{const b=h('button',primary?'btn':'ghost',label);b.onclick=fn;return b};
   const anchor=(u,title)=>{const a=h('a','u-direct',title+' ↗');a.href=M.link(u);a.rel='noreferrer noopener';a.target='_blank';return a};
+  $u('desktop').setAttribute('aria-expanded','false');
   let queue=[],job=null,bytes=0;
   const count=()=>queue.filter(f=>f.data).length;
   function busy(active){
@@ -34,8 +39,12 @@ const universal=(()=>{
     actions.append(anchor(url,'Original link'));
     if(url!==source)actions.append(anchor(source,'Share page'));
     if(kind==='youtube'){
-      actions.append(make('Get thumbnail',()=>showDl('thumb',url)),anchor('https://studio.youtube.com/','YouTube Studio'));
-      note.textContent='This is a watch page. Download your own upload in Studio, then use Video or Audio to edit it.';
+      const id=DKSources.youtube(url);
+      title.textContent='YouTube · '+id;
+      for(const [tab,caption] of [['video','Video options'],['audio','Audio'],['subs','Subtitles'],['thumb','Get thumbnail']])
+        actions.append(make(caption,()=>{showDl(tab,url);if(ok.checked)dq('#dok').checked=true},tab==='video'));
+      actions.append(anchor('https://studio.youtube.com/video/'+id+'/edit','YouTube Studio'));
+      note.textContent='Choose an output for this player link. Desktop downloads and tab recordings stay separate from file ZIPs.';
     }else if(kind==='catalog'){
       actions.append(make('Choose files',()=>showDl('file',url)));
     }else if(kind==='protected'){
@@ -44,15 +53,18 @@ const universal=(()=>{
       if(window.showSaveFilePicker&&!['platform','hls','manifest'].includes(kind))
         actions.append(make('Save to disk',()=>disk(record)));
       const tab=(mode,label)=>actions.append(make(label,()=>showDl(mode,url)));
+      if(kind==='platform'){tab('video','Video options');tab('audio','Audio');tab('subs','Subtitles')}
       if(kind==='video'||kind==='hls')tab('video',kind==='hls'?'Select quality':'Video options');
       if(kind==='audio'||kind==='video')tab('audio','Audio options');
       if(kind==='subs')tab('subs','Convert captions');
       if(kind==='platform')note.textContent='We can check for published files if the page allows access. Otherwise use the platform’s own download option.';
-      if(kind==='manifest')note.textContent='A DASH manifest describes playback. It is not a standalone video.';
+      if(kind==='manifest')note.textContent='For an authorized, clear DASH video, choose Desktop download. Select Best video + audio to merge the tracks.';
     }
   }
   function refresh(){
     if(job)return;
+    $u('options').hidden=false;
+    $u('batch').hidden=true;$u('include').checked=false;$u('desktop').setAttribute('aria-expanded','false');
     queue=[];bytes=0;rows.replaceChildren();status.textContent='';
     const lines=[...new Set(input.value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean))];
     $u('count').textContent=lines.length?lines.length+' unique link'+(lines.length===1?'':'s')+' · 25 per batch':'Up to 25 links · Documents, media, archives and more';
@@ -68,6 +80,11 @@ const universal=(()=>{
       queue.push(item);row(item)
     }
     busy(false);
+    const singleVideo=queue.length===1&&!!DKSources.publicPost(queue[0].url);
+    $u('options').hidden=singleVideo;
+    if(singleVideo){
+      go.disabled=false;go.textContent='Video options';status.textContent=queue[0].kind==='youtube'?'Choose video, audio, subtitles or thumbnail below.':'Choose video options to save a public post.';return
+    }
     const available=queue.filter(allowed);
     if(queue.length&&!available.length){go.disabled=true;status.textContent='See the options below for this source.'}
   }
@@ -142,6 +159,7 @@ const universal=(()=>{
     r.select?.remove()
   }
   async function start(){
+    if(queue.length===1&&DKSources.publicPost(queue[0].url)){showDl('video',queue[0].url);if(ok.checked)dq('#dok').checked=true;return}
     if(!ready())return;
     const pending=queue.filter(r=>allowed(r)&&!r.data);
     job=new AbortController();busy(true);
@@ -153,6 +171,10 @@ const universal=(()=>{
         r.note.textContent=job.signal.aborted?'Cancelled.':e.message;
         if(/cannot read|stopped responding/i.test(e.message)){
           r.note.textContent='The host did not let this page read the file. Right-click or long-press Original link and choose Save link as, or open the source to save it.';
+          if(!r.fallback){
+            r.fallback=true;
+            r.actions.append(make('Desktop app',()=>DKPlayer.packageZip('desktop',m=>r.note.textContent=m)),make('Browser companion',()=>DKPlayer.packageZip('companion',m=>r.note.textContent=m)))
+          }
         }
       }finally{r.p.hidden=true}
       if(job.signal.aborted)break
@@ -173,6 +195,28 @@ const universal=(()=>{
       job.signal.throwIfAborted();await save('DoneKwik-files.zip',out);finish('ZIP ready · '+count()+' files.')
     }catch(e){finish(job.signal.aborted?'ZIP cancelled.':e.message)}
   };
+  $u('desktop').setAttribute('aria-controls','ubatch');
+  $u('desktop').onclick=()=>{
+    const pane=$u('batch');
+    pane.hidden=!pane.hidden;$u('desktop').setAttribute('aria-expanded',String(!pane.hidden));
+    if(!pane.hidden){
+      $u('format').value=queue.length&&queue.every(r=>['image','file','subs'].includes(r.kind))?'Direct file':'Best video + audio';
+      $u('include').disabled=!queue.length;
+      if(!queue.length)$u('include').checked=false;
+      pane.scrollIntoView({block:'nearest'})
+    }
+  };
+  $u('app').onclick=()=>{
+    const include=$u('include').checked;
+    if(include&&!ready())return;
+    if(include&&queue.some(r=>!r.url||!r.url.startsWith('https://')||r.kind==='protected')){
+      status.textContent='Remove invalid, protected or non-HTTPS links before including a list.';return
+    }
+    const links=queue.map(item=>DKSources.publicPost(item.url)||item.url);
+    if(include&&links.join('\n').length>60000){status.textContent='Use a shorter list of links.';return}
+    DKPlayer.packageZip('desktop',msg=>status.textContent=msg,include?{links,preset:$u('format').value}:null)
+  };
+  $u('companion').onclick=()=>DKPlayer.packageZip('companion',msg=>status.textContent=msg);
   go.onclick=start;input.oninput=refresh;$u('page').onchange=refresh;$u('prefix').onchange=refresh;
   input.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();go.click()}};
   $u('clear').onclick=()=>{input.value='';ok.checked=false;$u('prefix').value='';$u('page').value='discover';refresh();input.focus()};

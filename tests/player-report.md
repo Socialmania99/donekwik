@@ -1,0 +1,54 @@
+# DoneKwik v1.0.0 player links
+
+50 checks passed. Chromium used a simulated tab source with actual WebM encoding and file saves. ffprobe inspected the streams. The local shell test used an argument logger. Windows launcher contents were inspected. No live provider download, real desktop installation or private account was tested.
+
+- PASS · Share link replaces invalid Get video and preserves only its ID
+- PASS · Upload and public thumbnail actions
+- PASS · Consent required to use the launcher
+- PASS · YouTube watch
+- PASS · YouTube shorts
+- PASS · YouTube live
+- PASS · YouTube embed
+- PASS · YouTube v
+- PASS · Rejected invalid link 9
+- PASS · Rejected invalid link 10
+- PASS · Rejected invalid link 11
+- PASS · Rejected invalid link 12
+- PASS · Rejected invalid link 13
+- PASS · Rejected invalid link 14
+- PASS · Rejected invalid link 15
+- PASS · Rejected invalid link 16
+- PASS · Desktop ZIP contains the real engine and launcher
+- PASS · Job includes only the public post and output options
+- PASS · Windows launcher has a quality cap, checks tools and requests confirmation
+- PASS · Shell passes exactly one canonical URL and fixed options to argument logger
+- PASS · Audio command changes formats
+- PASS · Caption command skips video and supports Marathi SRT
+- PASS · Caption editor opens the selected video
+- PASS · Thumbnail controls replace desktop tools
+- PASS · Direct file recognizes a player link
+- PASS · Universal single link routes to video options
+- PASS · Public post options for www.instagram.com
+- PASS · Public post options for www.tiktok.com
+- PASS · Public post options for www.facebook.com
+- PASS · Public post options for x.com
+- PASS · Public post options for vimeo.com
+- PASS · Public post options for www.reddit.com
+- PASS · Public post options for www.dailymotion.com
+- PASS · Companion deep link opens the identified video
+- PASS · Mobile layout for video
+- PASS · Mobile layout for subs
+- PASS · Mobile layout for audio
+- PASS · Pause video
+- PASS · Saved video recording contains expected streams
+- PASS · Pause audio
+- PASS · Saved audio recording contains expected streams
+- PASS · Discard releases controls without a partial output
+- PASS · Direct media controls return after changing the URL
+- PASS · Home search opens the right video options
+- PASS · Browser companion ZIP is complete and free of input URLs
+- PASS · Universal package excludes input by default
+- PASS · Opt-in two-link desktop batch and preset
+- PASS · Editing a batch resets consent to include URLs
+- PASS · No automatic contact with external providers
+- PASS · No uncaught page errors

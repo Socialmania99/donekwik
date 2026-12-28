@@ -1,6 +1,6 @@
 # DoneKwik v1.0.0 browser downloads
 
-37 passed, 0 failed. Chromium tests use a synthetic clip, local files and simulated provider responses. No live third-party service is certified.
+36 passed, 0 failed. Chromium tests use a synthetic clip, local files and simulated provider responses. No live third-party service is certified.
 
 | Result | Check |
 |---|---|
@@ -35,7 +35,6 @@
 | PASS | Clear fallback for empty |
 | PASS | Clear fallback for encrypted.m3u8 |
 | PASS | Clear fallback for live.m3u8 |
-| PASS | Clear fallback for https://youtu.be/abcdefghijk |
 | PASS | Clear fallback for https://www.netflix.com/title/1 |
 | PASS | Clear fallback for ftp://test.example/movie.mp4 |
 | PASS | Cancellation discards incomplete result |

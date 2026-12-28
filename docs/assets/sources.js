@@ -1,6 +1,45 @@
 /* DoneKwik v1.0.0 | interpret ordinary public links. Never translate a player
    into a private API call or pass a URL to a third-party relay. */
 const DKSources = (() => {
+  // Return only a validated public identifier. Discard tracking and playlists.
+  function youtube(value){
+    try{
+      const u=new URL(value);
+      if(u.protocol!=='https:'||u.username||u.password||u.port)return;
+      const host=u.hostname.replace(/^(www|m|music)\./,'');
+      let id;
+      if(host==='youtu.be')id=u.pathname.match(/^\/([a-zA-Z0-9_-]{11})\/?$/)?.[1];
+      if(['youtube.com','youtube-nocookie.com'].includes(host)){
+        if(/^\/watch\/?$/.test(u.pathname))id=u.searchParams.get('v');
+        else id=u.pathname.match(/^\/(?:live|shorts|embed|v)\/([a-zA-Z0-9_-]{11})\/?$/)?.[1];
+      }
+      if(id&&/^[a-zA-Z0-9_-]{11}$/.test(id))return id
+    }catch{}
+  }
+  // Reconstruct a single public post from a known host and restricted path.
+  // No profile/collection, redirect parameters, arbitrary hosts or shell text.
+  function publicPost(value){
+    const id=youtube(value);
+    if(id)return 'https://www.youtube.com/watch?v='+id;
+    try{
+      const u=new URL(value);
+      if(u.protocol!=='https:'||u.username||u.password||u.port)return;
+      const host=u.hostname.replace(/^(www|m)\./,''),path=u.pathname.replace(/\/$/,'');
+      if(host==='facebook.com'&&path==='/watch'&&/^\d{4,24}$/.test(u.searchParams.get('v')))
+        return 'https://www.facebook.com/watch?v='+u.searchParams.get('v');
+      const patterns=new Map([
+        ['instagram.com',/^\/(?:reel|p|tv)\/[\w-]{5,30}$/],
+        ['tiktok.com',/^\/@[\w.]{1,30}\/video\/\d{8,25}$/],
+        ['facebook.com',/^\/(?:reel|[\w.]+\/videos)\/\d{4,24}$/],
+        ['x.com',/^\/[\w]{1,20}\/status\/\d{4,24}$/],
+        ['twitter.com',/^\/[\w]{1,20}\/status\/\d{4,24}$/],
+        ['vimeo.com',/^\/\d{3,14}$/],
+        ['reddit.com',/^\/r\/\w+\/comments\/[a-z0-9]{3,15}(?:\/[\w-]+)?$/],
+        ['dailymotion.com',/^\/video\/[a-zA-Z0-9]+$/]
+      ]);
+      if(path.length<250&&patterns.get(host)?.test(path))return 'https://'+(host==='vimeo.com'||host==='x.com'||host==='twitter.com'?'':'www.')+host+path
+    }catch{}
+  }
   const type = url => {
     const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www\./,''), p = u.pathname;
     const site = d => h===d || h.endsWith('.'+d);
@@ -20,8 +59,7 @@ const DKSources = (() => {
         target=d.href;label='Google Drive file'
       }
     } else if(site('youtube.com')||site('youtu.be')||site('youtube-nocookie.com')){
-      const id=u.searchParams.get('v')||p.split('/').filter(Boolean).pop()||'';
-      if(/^[\w-]{11}$/.test(id)){kind='youtube';label='YouTube video page'}
+      if(youtube(url)){kind='youtube';label='YouTube video page'}
       else {kind='platform';label='YouTube page'}
     } else if((h==='archive.org'&&p.startsWith('/details/'))||(h==='commons.wikimedia.org'&&p.startsWith('/wiki/File:'))){
       kind='catalog';label=h==='archive.org'?'Internet Archive':'Wikimedia Commons'
@@ -34,5 +72,5 @@ const DKSources = (() => {
     else if(/\.(?:jpe?g|png|webp|bmp|heic|gif|avif|svg)$/i.test(p)){kind='image';label='Image file'}
     return {kind,label,url:target,source:url}
   };
-  return {type}
+  return {type,youtube,publicPost}
 })();

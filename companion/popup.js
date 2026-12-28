@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id), say=text=>$('notice').textContent=text;
 async function download(url){
   try{
+    const player=playerLink(url);
+    if(player){await chrome.tabs.create({url:player});return}
     const id=await directSave(url,$('ask').checked);
     say('Sent to browser downloads. Check the download manager for progress.');
     chrome.action.setBadgeText({text:''});
@@ -14,11 +16,19 @@ async function download(url){
     report().catch(()=>{})
   }catch(e){say(e.message||'Check this file link.')}
 }
+$('url').oninput=()=>{
+  const link=playerLink($('url').value.trim());
+  $('save').textContent=link?'Open video options':'Save file';
+  say(link?'Opens this video ID in DoneKwik. Choose a desktop download or a recording.':'Use links you have permission to save. The browser handles the download.')
+};
 $('save').onclick=()=>download($('url').value.trim());
 $('find').onclick=async()=>{
   const list=$('files');list.replaceChildren();
   try{
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(playerLink(tab.url)){
+      $('url').value=tab.url;$('url').oninput();return
+    }
     const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:visibleSources});
     for(const [raw,name] of result){
       let url;try{url=directLink(raw)}catch{continue}

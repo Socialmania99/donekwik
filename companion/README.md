@@ -10,6 +10,10 @@ This optional desktop extension sends HTTPS file links to the Chrome or Edge dow
 4. Alternatively, open a page with a published video, picture or download link. Select **Find files on this page** and choose the item to save. Or right-click a direct link or media element and choose **Save file with DoneKwik…**.
 5. Check your browser’s download manager for progress, warnings and interruptions. Remove the extension from the same Extensions page to uninstall it.
 
+## YouTube links
+
+Paste a YouTube watch or share link, then press **Open video options**. On a YouTube video page, **Find files on this page** also offers this option. The right-click action on a YouTube link opens these same controls. This opens DoneKwik on www.socialmania99.com and passes only the video ID in the URL fragment. Choose an authorized desktop download, a browser recording when available, a thumbnail, or a Studio export. The companion itself handles direct links through the browser download manager.
+
 ## Permissions and limits
 
 - Downloads starts native transfers and checks progress for the ID just requested. Normal browser protections and source access rules apply. Chrome can include cookies for the destination. Avoid untrusted files.

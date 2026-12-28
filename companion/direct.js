@@ -1,3 +1,7 @@
+function playerLink(value){
+  const id=DKSources.youtube(value);
+  if(id)return 'https://www.socialmania99.com/donekwik/#download-video?youtube='+id
+}
 function directLink(value) {
   const u=new URL(value);
   if(u.protocol!=='https:'||u.username||u.password||/^(localhost$|0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)|\.(local|localhost|internal)$/.test(u.hostname.replace(/\.$/,'')))throw Error('Use a public HTTPS file link.');
