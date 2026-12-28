@@ -13,7 +13,7 @@ Visit [DoneKwik apps](https://www.socialmania99.com/donekwik/#apps) for standalo
 | Package | Contents | Where it goes |
 |---|---|---|
 | GitHub Pages | A ready-built `docs/` folder with local assets and libraries | Repository root for deployments from the branch’s `/docs` folder |
-| Full Project | The same `docs/` folder, source, desktop downloader, optional browser companion, tests, reports and two workflows | Repository root for development, release builds or deployment through Actions |
+| Full Project | The same `docs/` folder, source, desktop downloader, optional browser companion, tests, reports and GitHub Actions workflows | Repository root for development, release builds or deployment through Actions |
 
 Both packages contain the same website and can generate the desktop and browser ZIPs locally. Extract one package. Keep the existing repository history, custom domain settings and any existing `CNAME` file. Neither ZIP contains a Git history or a private environment file.
 
@@ -124,6 +124,8 @@ python3 tests/player.py http://127.0.0.1:8080/
 python3 tests/expanded.py http://127.0.0.1:8080/
 python3 tests/audit.py --static http://127.0.0.1:8080/
 ```
+
+Run `python3 tests/repair.py` to check the recovery logic with simulated downloads. The [Windows workflow](.github/workflows/windows.yml) starts with yt-dlp only, exercises the Tk repair dialog, downloads verified upstream binaries to a temporary folder and then runs the local test suite. It runs on Windows x64 and needs Internet access to GitHub Releases.
 
 The desktop integration test needs yt-dlp and FFmpeg on your PATH. Run `python3 tests/desktop.py` for the generated local fixtures. For the optional upgrade test, run `python3 tests/update.py /path/to/previous/docs` with a previous 113 or 114-entry build. It starts a temporary static fixture locally.
 
